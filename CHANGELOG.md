@@ -8,6 +8,14 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Changed
+- **The logo on the document is right-aligned** (vfeeg-development/eegfaktura-platform#261). The logo box on the
+  first and on the following pages ends at the right text edge (where number, date and billing period end) instead of
+  2 pt before it, and the logo sits at its right edge instead of its left. **Changes the print image for every
+  community**: narrow logos move to the right; logos that fill the box stay practically where they were. The left
+  side (recipient in the window of the envelope) and the mails are unchanged. Re-rendered documents get the new
+  position too, it is only the layout of the template.
+
 ## [1.14.0] – 2026-11-28
 
 ### Added

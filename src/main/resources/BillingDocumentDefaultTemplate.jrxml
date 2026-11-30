@@ -153,7 +153,7 @@
 		<element kind="textField" uuid="5c501b78-ae9b-4fb5-9070-2c28911a4096" stretchType="ContainerHeight" x="305" y="225" width="205" height="15" textAdjust="StretchHeight" blankWhenNull="true" printRepeatedValues="false" removeLineWhenBlank="true" bold="true" hTextAlign="Right">
 			<expression><![CDATA[LEN(T($P{documentNumber}))>0 ? "Nummer: "+$P{documentNumber} : "-- E N T W U R F --"]]></expression>
 		</element>
-		<element kind="image" uuid="b896e690-51ec-4ebf-b642-630a3a99f6d5" x="260" y="0" width="248" height="85" onErrorType="Blank" usingCache="true">
+		<element kind="image" uuid="b896e690-51ec-4ebf-b642-630a3a99f6d5" x="260" y="0" width="250" height="85" onErrorType="Blank" usingCache="true" hImageAlign="Right">
 			<expression><![CDATA[$P{logo} != null ? new java.io.ByteArrayInputStream($P{logo}) : null]]></expression>
 		</element>
 		<element kind="textField" uuid="530b7b2c-5120-4f7e-b320-d54a262c79c4" stretchType="ContainerHeight" x="240" y="300" width="270" height="15" blankWhenNull="true" printRepeatedValues="false" removeLineWhenBlank="true" hTextAlign="Right">
@@ -183,7 +183,7 @@
 			<property name="com.jaspersoft.studio.unit.width" value="px"/>
 			<property name="com.jaspersoft.studio.unit.height" value="px"/>
 		</element>
-		<element kind="image" uuid="a5d0d701-7811-437a-a381-1885e2adb0b2" x="260" y="0" width="248" height="85" onErrorType="Blank" usingCache="true">
+		<element kind="image" uuid="a5d0d701-7811-437a-a381-1885e2adb0b2" x="260" y="0" width="250" height="85" onErrorType="Blank" usingCache="true" hImageAlign="Right">
 			<expression><![CDATA[$P{logo} != null ? new java.io.ByteArrayInputStream($P{logo}) : null]]></expression>
 		</element>
 		<property name="com.jaspersoft.studio.unit.height" value="pixel"/>
