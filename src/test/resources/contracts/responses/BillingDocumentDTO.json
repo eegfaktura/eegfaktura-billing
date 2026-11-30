@@ -27,6 +27,7 @@
     "issuerBankName",
     "issuerBankOwner",
     "issuerCompanyRegisterNumber",
+    "issuerLegalForm",
     "issuerMail",
     "issuerName",
     "issuerPhone",

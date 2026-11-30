@@ -46,6 +46,7 @@ class LegacyMasterdataViewContractTests {
             LegacyBaseDatabase.SCRIPTS.get(5), "db5bf408eec9640d586b32b6705821ecd6e46bf1416df9ea74029e6d6b882e61",
             LegacyBaseDatabase.SCRIPTS.get(6), "66921541784fc0be8d62a079c1b7bd0dda90b36f0607737b22ac5d4c5036d0f1",
             LegacyBaseDatabase.SCRIPTS.get(7), "b4933e0f472a266c20f1903a794dc8551b983b6a66b830aecb6241eb923459f9",
+            LegacyBaseDatabase.SCRIPTS.get(8), "24266815d1cde659d156932b78726ee0ce8499f664d4452321cea89a0e0c4dc9",
             V3_VIEW, "cb9434d332850c2eae8e2e704bc74aa53bbf6f248c4e48bdeb228094301e3dc9");
 
     static Map<String, String> view;
@@ -58,10 +59,10 @@ class LegacyMasterdataViewContractTests {
     }
 
     @Test
-    void theRealViewIsBuiltWithItsEightyColumns() {
+    void theRealViewIsBuiltWithItsEightyOneColumns() {
         // 64 plus the 11 ZVT columns (backend migration 2026-07-11) plus 3 joining-fee columns (2026-10-27)
-        // plus eeg_area (platform#229) plus tariff_joining_fee_text (platform#260)
-        assertThat(view.keySet(), hasSize(80));
+        // plus eeg_area (platform#229) plus tariff_joining_fee_text (platform#260) plus eeg_legal (platform#263)
+        assertThat(view.keySet(), hasSize(81));
         assertThat(view.get("tariff_joining_fee"), is("numeric"));
         assertThat(view.get("tariff_joining_fee_use_vat"), is("boolean"));
         assertThat(view.get("tariff_joining_fee_vat_in_percent"), is("numeric"));
@@ -70,13 +71,15 @@ class LegacyMasterdataViewContractTests {
         assertThat(view.get("eeg_area"), is("text"));
         assertThat(List.copyOf(view.keySet()).get(79), is("tariff_joining_fee_text"));
         assertThat(view.get("tariff_joining_fee_text"), is("text"));
+        assertThat(List.copyOf(view.keySet()).get(80), is("eeg_legal"));
+        assertThat(view.get("eeg_legal"), is("text"));
     }
 
     @Test
     void everyEntityColumnExistsInTheViewWithAReadableType() {
         // 62 plus the 11 ZVT columns (billing 1.0.8) plus the 3 joining-fee columns plus eeg_area plus the
-        // joining fee text
-        assertThat(MasterdataColumns.entityColumns().keySet(), hasSize(78));
+        // joining fee text plus eeg_legal
+        assertThat(MasterdataColumns.entityColumns().keySet(), hasSize(79));
         assertThat(MasterdataColumns.problems(MasterdataColumns.entityColumns(), view), is(empty()));
     }
 

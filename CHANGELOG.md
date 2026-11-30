@@ -15,6 +15,26 @@ this changelog highlights the changes relevant for overview and operations.
   community**: narrow logos move to the right; logos that fill the box stay practically where they were. The left
   side (recipient in the window of the envelope) and the mails are unchanged. Re-rendered documents get the new
   position too, it is only the layout of the template.
+- **The label of the issuer's register number follows the legal form of the community**
+  (vfeeg-development/eegfaktura-platform#263). Instead of the fixed „Firmennummer:“ the document prints „ZVR-Zahl:“
+  for a Verein, „Firmenbuchnummer:“ for a Genossenschaft or Gesellschaft and „Registernummer:“ for the legal form
+  „keine“ (backend 1.24.0); an empty field still prints no line. **Changes the print image for every community**
+  (most of them are Vereine). **Only new documents:** the legal form is stored at the document when it is created
+  (new column `billing_document.issuer_legal_form`, Flyway `V1_21`, additive, no backfill); documents created before
+  have none and keep „Firmennummer:“, also when they are rendered again. When a new document is created, a label the
+  community typed into the field itself is removed so it is not printed twice: a leading „ZVR-Zahl:“, „ZVR-Nr.:“,
+  „ZVR:“, „Firmenbuchnummer:“, „Firmennummer:“ or „Registernummer:“ (any case, spaces around it).
+  „FN 123456a“ stays as it is (FN belongs to how the Firmenbuchnummer is written). The master data in the backend
+  are not changed.
+
+### Contract
+- **Reads the new last column `eeg_legal` of `base.billing_masterdata`** (eegfaktura-backend migration
+  `20261130090000_billing_masterdata_eeg_legal`, eegfaktura-backend#180). **Deploy backend before billing:** without
+  the column every query of the master data fails. Test copy of the migration in
+  `src/test/resources/legacy-base/10_…` (81 view columns).
+- **New field `issuerLegalForm` (string, `null` for documents created before) in `BillingDocumentDTO`**, the answer
+  of `GET /api/billingDocuments/{id}` and of the document lists. Additive, read by no caller yet;
+  `responses/BillingDocumentDTO.json` updated.
 
 ## [1.14.0] – 2026-11-28
 

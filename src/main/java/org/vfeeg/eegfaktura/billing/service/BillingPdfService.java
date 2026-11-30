@@ -12,6 +12,7 @@ import org.vfeeg.eegfaktura.billing.repos.BillingDocumentFileRepository;
 import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
 import org.vfeeg.eegfaktura.billing.util.BigDecimalTools;
 import org.vfeeg.eegfaktura.billing.util.ClearingPeriodIdentifierTool;
+import org.vfeeg.eegfaktura.billing.util.CompanyRegisterNumberTools;
 import org.vfeeg.eegfaktura.billing.util.StringTools;
 
 import java.io.InputStream;
@@ -67,6 +68,8 @@ public class BillingPdfService {
         parameters.put("issuerMail", document.getIssuerMail());
         parameters.put("issuerWebsite", document.getIssuerWebsite());
         parameters.put("issuerCompanyRegisterNumber", document.getIssuerCompanyRegisterNumber());
+        parameters.put("issuerCompanyRegisterNumberLabel",
+                CompanyRegisterNumberTools.labelFor(document.getIssuerLegalForm()));
         parameters.put("issuerBankCreditorId", document.getIssuerBankCreditorId());
         parameters.put("documentType", BillingDocument.getDocumentTypeName(document.getBillingDocumentType())
                 .toUpperCase());

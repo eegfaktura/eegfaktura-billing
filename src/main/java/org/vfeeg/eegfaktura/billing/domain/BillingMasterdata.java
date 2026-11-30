@@ -125,6 +125,9 @@ public class BillingMasterdata {
     // Typ der Gemeinschaft (base.eeg.area: LOCAL, REGIONAL, BEG, GEA, P2P, EVA), platform#229
     private String eegArea;
 
+    // Rechtsform der Gemeinschaft (base.eeg.legal: verein, genossenschaft, gesellschaft, keine), platform#263
+    private String eegLegal;
+
     public Boolean getTariffUseVat() {
         return Objects.requireNonNullElse(tariffUseVat, Boolean.FALSE);
     }

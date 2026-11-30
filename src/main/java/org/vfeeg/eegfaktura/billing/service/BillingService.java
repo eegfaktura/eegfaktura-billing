@@ -9,6 +9,7 @@ import org.vfeeg.eegfaktura.billing.logging.LogFields;
 import org.vfeeg.eegfaktura.billing.model.*;
 import org.vfeeg.eegfaktura.billing.repos.*;
 import org.vfeeg.eegfaktura.billing.util.BigDecimalTools;
+import org.vfeeg.eegfaktura.billing.util.CompanyRegisterNumberTools;
 import org.vfeeg.eegfaktura.billing.util.StringTools;
 
 import java.math.BigDecimal;
@@ -513,7 +514,10 @@ public class BillingService {
                 billingMasterdata.getEecZipCode(), billingMasterdata.getEecCity()));
         billingDocument.setIssuerTaxId(billingMasterdata.getEecTaxId());
         billingDocument.setIssuerVatId(billingMasterdata.getEecVatId());
-        billingDocument.setIssuerCompanyRegisterNumber(billingMasterdata.getEecCompanyRegisterNumber());
+        // platform#263: label from the legal form; a label typed into the field is removed (printed once)
+        billingDocument.setIssuerCompanyRegisterNumber(
+                CompanyRegisterNumberTools.stripTypedLabel(billingMasterdata.getEecCompanyRegisterNumber()));
+        billingDocument.setIssuerLegalForm(billingMasterdata.getEegLegal());
         billingDocument.setIssuerMail(billingMasterdata.getEecEmail());
         billingDocument.setIssuerPhone(billingMasterdata.getEecPhone());
         billingDocument.setIssuerBankName(billingMasterdata.getEecBankName());

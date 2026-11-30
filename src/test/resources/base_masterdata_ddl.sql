@@ -83,7 +83,9 @@ create table if not exists base.billing_masterdata
     -- community type (base.eeg.area, platform#229), last column of the view
     eeg_area                              text default 'LOCAL',
     -- text of the joining fee on the invoice (backend 20261116090000, platform#260), last column of the view
-    tariff_joining_fee_text               text default 'Beitrittsgebühr'
+    tariff_joining_fee_text               text default 'Beitrittsgebühr',
+    -- legal form of the community (base.eeg.legal, platform#263), last column of the view
+    eeg_legal                             text default 'verein'
 );
 
 -- joining fee (backend 20261028130000); also for a reused container whose table predates the columns
@@ -99,3 +101,7 @@ alter table base.billing_masterdata
 -- joining fee text (platform#260); also for a reused container whose table predates the column
 alter table base.billing_masterdata
     add column if not exists tariff_joining_fee_text text default 'Beitrittsgebühr';
+
+-- legal form (platform#263); also for a reused container whose table predates the column
+alter table base.billing_masterdata
+    add column if not exists eeg_legal text default 'verein';

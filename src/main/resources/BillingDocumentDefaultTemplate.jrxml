@@ -41,6 +41,7 @@
 	<parameter name="issuerMail" class="java.lang.String"/>
 	<parameter name="issuerWebsite" class="java.lang.String"/>
 	<parameter name="issuerCompanyRegisterNumber" class="java.lang.String"/>
+	<parameter name="issuerCompanyRegisterNumberLabel" class="java.lang.String"/>
 	<parameter name="issuerBankCreditorId" class="java.lang.String"/>
 	<parameter name="documentType" class="java.lang.String"/>
 	<parameter name="documentDate" class="java.lang.String"/>
@@ -85,7 +86,7 @@
 	+(LEN(T($P{issuerWebsite}))>0 ? " W:" + T($P{issuerWebsite}) : "")]]></expression>
 	</variable>
 	<variable name="issuerCompanyRegisterNumber" resetType="None" class="java.lang.String">
-		<expression><![CDATA[LEN(T($P{issuerCompanyRegisterNumber}))>0? "Firmennummer: "+T($P{issuerCompanyRegisterNumber}) : ""]]></expression>
+		<expression><![CDATA[LEN(T($P{issuerCompanyRegisterNumber}))>0? (LEN(T($P{issuerCompanyRegisterNumberLabel}))>0 ? T($P{issuerCompanyRegisterNumberLabel}) : "Firmennummer")+": "+T($P{issuerCompanyRegisterNumber}) : ""]]></expression>
 	</variable>
 	<background splitType="Stretch"/>
 	<title height="350" splitType="Immediate">
