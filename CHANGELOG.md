@@ -8,6 +8,16 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Fixed
+- **Billing export: „Pos. Zählpunkttyp“ is filled on the metering point fee rows** (sheet „Details“) for billing
+  runs from this version on: „Verbraucher“ or „Erzeuger“, the type of the fee's meter. The column was empty on these
+  rows, which broke filters and pivot tables (hint from the pilot group). The fee item now stores the meter's type;
+  the kWh outputs (PDF amount column and block subtotal, export unit „kWh“) recognise energy items by their item
+  type instead of „has a type“, so the PDF, the participant amounts and the SEPA files stay unchanged, and the fee
+  row keeps an empty unit. Documents billed before keep the empty cell (no data migration); items without an item
+  type (before V1_18) render and export as before. `GET /api/billingDocumentItems/{id}` now also returns
+  `meteringPointType` for a fee item of a new run (no known caller reads it).
+
 ## [1.14.0] – 2026-11-28
 
 ### Added

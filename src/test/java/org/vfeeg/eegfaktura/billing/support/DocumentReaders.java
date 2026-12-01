@@ -5,6 +5,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -58,6 +59,18 @@ public final class DocumentReaders {
         return withSheet(xlsx, sheetName, sheet -> {
             Row header = sheet.getRow(0);
             return header.getCell(column).getStringCellValue();
+        });
+    }
+
+    /** The displayed text of one column over the data rows ("" for an empty cell). */
+    public static List<String> columnTexts(byte[] xlsx, String sheetName, int column) {
+        return withSheet(xlsx, sheetName, sheet -> {
+            DataFormatter formatter = new DataFormatter();
+            List<String> texts = new ArrayList<>();
+            for (int r = 1; r <= sheet.getLastRowNum(); r++) {
+                texts.add(formatter.formatCellValue(sheet.getRow(r).getCell(column)));
+            }
+            return texts;
         });
     }
 
