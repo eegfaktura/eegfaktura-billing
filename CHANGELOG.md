@@ -16,7 +16,10 @@ this changelog highlights the changes relevant for overview and operations.
   type instead of „has a type“, so the PDF, the participant amounts and the SEPA files stay unchanged, and the fee
   row keeps an empty unit. Documents billed before keep the empty cell (no data migration); items without an item
   type (before V1_18) render and export as before. `GET /api/billingDocumentItems/{id}` now also returns
-  `meteringPointType` for a fee item of a new run (no known caller reads it).
+  `meteringPointType` for a fee item of a new run (no known caller reads it). In pivot tables or filters by
+  „Pos. Zählpunkttyp“, the fees of new runs now count under „Verbraucher“/„Erzeuger“ instead of „(leer)“; the fees
+  of producer meters sit on the invoice. Rollback: if billing goes back to 1.14.0, the export of runs billed with this
+  version shows „kWh“ as the unit on the fee rows (cosmetic; PDFs and amounts are unaffected).
 
 ## [1.14.0] – 2026-11-28
 

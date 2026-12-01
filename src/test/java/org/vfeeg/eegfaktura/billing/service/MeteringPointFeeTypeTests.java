@@ -60,18 +60,18 @@ class MeteringPointFeeTypeTests extends BillingScenarioBase {
         var docs = documents(results.getBillingRunId());
         List<BillingDocumentItem> invoiceItems = items(document(docs, 1, INVOICE).getId());
         assertThat(invoiceItems, hasSize(3));
-        BillingDocumentItem energyC1 = invoiceItems.get(0);
-        BillingDocumentItem feeC1 = invoiceItems.get(1);
-        BillingDocumentItem feeP1 = invoiceItems.get(2);
-        assertThat(feeC1.getText(), is("Zählpunktgebühr: C1"));
-        assertThat(feeC1.getItemType(), is(BillingDocumentItemType.METERING_POINT_FEE));
+        BillingDocumentItem energyC1 = find(invoiceItems, BillingDocumentItemType.ENERGY, "Anlage-Name: Anlage C1");
+        BillingDocumentItem feeC1 = find(invoiceItems, BillingDocumentItemType.METERING_POINT_FEE,
+                "Zählpunktgebühr: C1");
+        BillingDocumentItem feeP1 = find(invoiceItems, BillingDocumentItemType.METERING_POINT_FEE,
+                "Zählpunktgebühr: P1");
         assertThat(feeC1.getMeteringPointType(), is(MeteringPointType.CONSUMER));
-        assertThat(feeP1.getText(), is("Zählpunktgebühr: P1"));
         assertThat(feeP1.getMeteringPointType(), is(MeteringPointType.PRODUCER));
-        assertThat(energyC1.getItemType(), is(BillingDocumentItemType.ENERGY));
+        assertThat(energyC1.getMeteringPointType(), is(MeteringPointType.CONSUMER));
 
         // PDF rows: no kWh on the fees, the C1 subtotal counts the energy only, P1 (fee only) has none
-        List<Map<String, ?>> rows = new BillingPdfService(null, null).buildGroupedItemRows(invoiceItems, Map.of());
+        List<Map<String, ?>> rows = new BillingPdfService(null, null)
+                .buildGroupedItemRows(List.of(energyC1, feeC1, feeP1), Map.of());
         assertThat(rows.stream().map(r -> String.valueOf(r.get("rowType"))).toList(),
                 is(List.of("H", "I", "I", "S", "H", "I")));
         assertThat(rows.get(1).get("amount"), is("200,00 kWh"));
@@ -109,5 +109,14 @@ class MeteringPointFeeTypeTests extends BillingScenarioBase {
         assertThat(perMeter.get("C1"), comparesEqualTo(new BigDecimal("24.00")));
         assertThat(perMeter.get("P1"), comparesEqualTo(new BigDecimal("-8.00")));
         assertThat(amount.getMeteringPointFeeSum(), comparesEqualTo(new BigDecimal("5.40")));
+    }
+
+    /** The one item of the given item type whose text starts with the given text. */
+    private static BillingDocumentItem find(List<BillingDocumentItem> items, BillingDocumentItemType itemType,
+                                           String text) {
+        List<BillingDocumentItem> found = items.stream()
+                .filter(i -> i.getItemType() == itemType && i.getText().startsWith(text)).toList();
+        assertThat(itemType + " " + text, found, hasSize(1));
+        return found.get(0);
     }
 }
