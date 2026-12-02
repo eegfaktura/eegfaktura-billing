@@ -13,17 +13,19 @@ this changelog highlights the changes relevant for overview and operations.
   first and on the following pages ends at the right text edge (where number, date and billing period end) instead of
   2 pt before it, and the logo sits at its right edge instead of its left. **Changes the print image for every
   community**: narrow logos move to the right; logos that fill the box stay practically where they were. The left
-  side (recipient in the window of the envelope) and the mails are unchanged. Re-rendered documents get the new
-  position too, it is only the layout of the template.
+  side (recipient in the window of the envelope) and the mails are unchanged. Applies to the documents created by
+  this version; existing PDFs are never rendered again (the PDF is made only in the billing run).
 - **The label of the issuer's register number follows the legal form of the community**
   (vfeeg-development/eegfaktura-platform#263). Instead of the fixed „Firmennummer:“ the document prints „ZVR-Zahl:“
   for a Verein, „Firmenbuchnummer:“ for a Genossenschaft or Gesellschaft and „Registernummer:“ for the legal form
   „keine“ (backend 1.24.0); an empty field still prints no line. **Changes the print image for every community**
   (most of them are Vereine). **Only new documents:** the legal form is stored at the document when it is created
-  (new column `billing_document.issuer_legal_form`, Flyway `V1_21`, additive, no backfill); documents created before
-  have none and keep „Firmennummer:“, also when they are rendered again. The number is printed as the community
-  stored it (no removal of a typed „ZVR“ or „FN“; the hint in eegfaktura-web asks for the number only). The master
-  data in the backend are not changed.
+  (new column `billing_document.issuer_legal_form`, Flyway `V1_21`, additive, no backfill), and the label applies to
+  the documents created by this version; documents created before, also drafts created before the rollout, keep
+  „Firmennummer:“. The number is printed as the community stored it (no removal of a typed „ZVR“ or „FN“; the hint
+  in eegfaktura-web asks for the number only). The master data in the backend are not changed. **Deploy
+  eegfaktura-web#320 no later than billing** (an older web could not save the legal form). **Rollback:** billing
+  first, then the backend migration down (eegfaktura-backend README, *Rollback to an older image*).
 
 ### Contract
 - **Reads the new last column `eeg_legal` of `base.billing_masterdata`** (eegfaktura-backend migration

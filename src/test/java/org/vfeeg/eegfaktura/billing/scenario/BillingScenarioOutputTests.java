@@ -23,6 +23,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.vfeeg.eegfaktura.billing.domain.BillingDocumentType.CREDIT_NOTE;
@@ -157,6 +158,20 @@ class BillingScenarioOutputTests extends BillingScenarioBase {
     }
 
     /** The archive of a run holds one PDF per document (was a {@code @TODO} in BillingIntegrationTests). */
+    /** platform#263: the run stores the legal form of the view at the document and the PDF labels the number by it. */
+    @Test
+    void aGenossenschaftGetsFirmenbuchnummerOnTheDocument() {
+        DoBillingResults results = bill(insert(world()
+                .master(consumer(1, "C1").column("eeg_legal", "genossenschaft"), "100"), false), false);
+        assertThat(results.getAbstractText(), is(RESULT_FINAL_OK));
+
+        BillingDocumentDTO invoice = document(documents(results.getBillingRunId()), 1, INVOICE);
+        assertThat(invoice.getIssuerLegalForm(), is("genossenschaft"));
+        String text = pdfText(pdf(invoice.getId()));
+        assertThat(text, containsString("Firmenbuchnummer: FN4321A"));
+        assertThat(text, not(containsString("Firmennummer")));
+    }
+
     @Test
     void archiveHoldsOnePdfPerDocumentOfTheRun() throws IOException {
         DoBillingResults results = bill(s2World(true), false);

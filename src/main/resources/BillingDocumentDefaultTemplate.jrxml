@@ -86,7 +86,7 @@
 	+(LEN(T($P{issuerWebsite}))>0 ? " W:" + T($P{issuerWebsite}) : "")]]></expression>
 	</variable>
 	<variable name="issuerCompanyRegisterNumber" resetType="None" class="java.lang.String">
-		<expression><![CDATA[LEN(T($P{issuerCompanyRegisterNumber}))>0? (LEN(T($P{issuerCompanyRegisterNumberLabel}))>0 ? T($P{issuerCompanyRegisterNumberLabel}) : "Firmennummer")+": "+T($P{issuerCompanyRegisterNumber}) : ""]]></expression>
+		<expression><![CDATA[LEN(T($P{issuerCompanyRegisterNumber}))>0? $P{issuerCompanyRegisterNumberLabel}+": "+T($P{issuerCompanyRegisterNumber}) : ""]]></expression>
 	</variable>
 	<background splitType="Stretch"/>
 	<title height="350" splitType="Immediate">
