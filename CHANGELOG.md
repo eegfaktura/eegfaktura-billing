@@ -8,6 +8,8 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+## [1.15.0] – 2026-12-02
+
 ### Changed
 - **The logo on the document is right-aligned** (vfeeg-development/eegfaktura-platform#261). The logo box on the
   first and on the following pages ends at the right text edge (where number, date and billing period end) instead of
