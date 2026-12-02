@@ -120,6 +120,7 @@ public class BillingDocumentService {
         billingDocumentDTO.setIssuerTaxId(billingDocument.getIssuerTaxId());
         billingDocumentDTO.setIssuerVatId(billingDocument.getIssuerVatId());
         billingDocumentDTO.setIssuerCompanyRegisterNumber(billingDocument.getIssuerCompanyRegisterNumber());
+        billingDocumentDTO.setIssuerLegalForm(billingDocument.getIssuerLegalForm());
         billingDocumentDTO.setIssuerBankName(billingDocument.getIssuerBankName());
         billingDocumentDTO.setIssuerBankIBAN(billingDocument.getIssuerBankIBAN());
         billingDocumentDTO.setIssuerBankOwner(billingDocument.getIssuerBankOwner());
@@ -176,6 +177,7 @@ public class BillingDocumentService {
         billingDocument.setIssuerTaxId(billingDocumentDTO.getIssuerTaxId());
         billingDocument.setIssuerVatId(billingDocumentDTO.getIssuerVatId());
         billingDocument.setIssuerCompanyRegisterNumber(billingDocumentDTO.getIssuerCompanyRegisterNumber());
+        billingDocument.setIssuerLegalForm(billingDocumentDTO.getIssuerLegalForm());
         billingDocument.setIssuerBankName(billingDocumentDTO.getIssuerBankName());
         billingDocument.setIssuerBankIBAN(billingDocumentDTO.getIssuerBankIBAN());
         billingDocument.setIssuerBankOwner(billingDocumentDTO.getIssuerBankOwner());

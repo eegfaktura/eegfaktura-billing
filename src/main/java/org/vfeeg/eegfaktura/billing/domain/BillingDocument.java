@@ -134,6 +134,11 @@ public class BillingDocument {
     @Column
     private String issuerCompanyRegisterNumber;
 
+    // Rechtsform der Gemeinschaft beim Erstellen (verein, genossenschaft, gesellschaft, keine), waehlt die
+    // Bezeichnung der Registernummer; null bei Belegen vor platform#263 ("Firmennummer")
+    @Column
+    private String issuerLegalForm;
+
     @Column
     private String issuerBankName;
 

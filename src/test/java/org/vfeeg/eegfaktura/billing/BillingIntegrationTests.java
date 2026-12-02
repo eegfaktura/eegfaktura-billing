@@ -257,6 +257,8 @@ class BillingIntegrationTests {
         assertThat(billingDocumentDTO.getIssuerTaxId(), is("STR4321"));
         assertThat(billingDocumentDTO.getIssuerVatId(), is("UST4321"));
         assertThat(billingDocumentDTO.getIssuerCompanyRegisterNumber(), is("FN4321A"));
+        // eeg_legal of the view (test default 'verein'), stored at the document (platform#263)
+        assertThat(billingDocumentDTO.getIssuerLegalForm(), is("verein"));
         assertThat(billingDocumentDTO.getIssuerBankName(), is("Sparkasse OÖ"));
         assertThat(billingDocumentDTO.getIssuerBankIBAN(), is("AT01-4321-4321-4321"));
         assertThat(billingDocumentDTO.getIssuerBankOwner(), is("Energiegemeinschaft Holy Grail"));

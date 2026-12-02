@@ -513,7 +513,9 @@ public class BillingService {
                 billingMasterdata.getEecZipCode(), billingMasterdata.getEecCity()));
         billingDocument.setIssuerTaxId(billingMasterdata.getEecTaxId());
         billingDocument.setIssuerVatId(billingMasterdata.getEecVatId());
+        // platform#263: the label follows the legal form; the number is printed as stored
         billingDocument.setIssuerCompanyRegisterNumber(billingMasterdata.getEecCompanyRegisterNumber());
+        billingDocument.setIssuerLegalForm(billingMasterdata.getEegLegal());
         billingDocument.setIssuerMail(billingMasterdata.getEecEmail());
         billingDocument.setIssuerPhone(billingMasterdata.getEecPhone());
         billingDocument.setIssuerBankName(billingMasterdata.getEecBankName());

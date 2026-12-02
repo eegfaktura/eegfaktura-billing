@@ -8,6 +8,34 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Changed
+- **The logo on the document is right-aligned** (vfeeg-development/eegfaktura-platform#261). The logo box on the
+  first and on the following pages ends at the right text edge (where number, date and billing period end) instead of
+  2 pt before it, and the logo sits at its right edge instead of its left. **Changes the print image for every
+  community**: narrow logos move to the right; logos that fill the box stay practically where they were. The left
+  side (recipient in the window of the envelope) and the mails are unchanged. Applies to the documents created by
+  this version; existing PDFs are never rendered again (the PDF is made only in the billing run).
+- **The label of the issuer's register number follows the legal form of the community**
+  (vfeeg-development/eegfaktura-platform#263). Instead of the fixed „Firmennummer:“ the document prints „ZVR-Zahl:“
+  for a Verein, „Firmenbuchnummer:“ for a Genossenschaft or Gesellschaft and „Registernummer:“ for the legal form
+  „keine“ (backend 1.24.0); an empty field still prints no line. **Changes the print image for every community**
+  (most of them are Vereine). **Only new documents:** the legal form is stored at the document when it is created
+  (new column `billing_document.issuer_legal_form`, Flyway `V1_21`, additive, no backfill), and the label applies to
+  the documents created by this version; documents created before, also drafts created before the rollout, keep
+  „Firmennummer:“. The number is printed as the community stored it (no removal of a typed „ZVR“ or „FN“; the hint
+  in eegfaktura-web asks for the number only). The master data in the backend are not changed. **Deploy
+  eegfaktura-web#320 no later than billing** (an older web could not save the legal form). **Rollback:** billing
+  first, then the backend migration down (eegfaktura-backend README, *Rollback to an older image*).
+
+### Contract
+- **Reads the new last column `eeg_legal` of `base.billing_masterdata`** (eegfaktura-backend migration
+  `20261130090000_billing_masterdata_eeg_legal`, eegfaktura-backend#180). **Deploy backend before billing:** without
+  the column every query of the master data fails. Test copy of the migration in
+  `src/test/resources/legacy-base/10_…` (81 view columns).
+- **New field `issuerLegalForm` (string, `null` for documents created before) in `BillingDocumentDTO`**, the answer
+  of `GET /api/billingDocuments/{id}` and of the document lists. Additive, read by no caller yet;
+  `responses/BillingDocumentDTO.json` updated.
+
 ### Fixed
 - **Billing export: „Pos. Zählpunkttyp“ is filled on the metering point fee rows** (sheet „Details“) for billing
   runs from this version on: „Verbraucher“ or „Erzeuger“, the type of the fee's meter. The column was empty on these
