@@ -924,6 +924,18 @@ public class BillingService {
     }
 
     /**
+     * An energy item (kWh), by its item type. Items without one (written before V1_18 or by an older image)
+     * by the rule used until then: a metering point type and not a metering point fee by its text.
+     */
+    public static boolean isEnergyItem(BillingDocumentItem item) {
+        if (item.getItemType() != null) {
+            return item.getItemType() == BillingDocumentItemType.ENERGY;
+        }
+        return item.getMeteringPointType() != null
+                && (item.getText() == null || !item.getText().startsWith(ZAEHLPUNKTGEBUEHR_TEXT));
+    }
+
+    /**
      * Creates Meteringpoint fee items for customer invoices.
      * Regardless of the energy direction, all meteringpoint fees are shown in the invoice.
      */
@@ -962,8 +974,10 @@ public class BillingService {
 
         // Gruppierungsschluessel fuer die ZP-Bloecke im PDF; ParticipantAmountService
         // nimmt Gebuehren-Items weiterhin per Text-Prefix aus den Energie-Betraegen aus.
+        // Der ZP-Typ fuellt die Export-Spalte "Pos. Zählpunkttyp"; kWh-Ausgaben fragen isEnergyItem.
         newBillingDocumentItem.setItemType(BillingDocumentItemType.METERING_POINT_FEE);
         newBillingDocumentItem.setMeteringPointId(billingMasterdata.getMeteringPointId());
+        newBillingDocumentItem.setMeteringPointType(billingMasterdata.getMeteringPointType());
         newBillingDocumentItem.setText(String.format(ZAEHLPUNKTGEBUEHR_TEXT + ": %s", billingMasterdata.getMeteringPointId()));
         final String documentText = billingMasterdata.getTariffMeteringPointFeeText();
         newBillingDocumentItem.setDocumentText(StringUtils.isNotEmpty(documentText) ?

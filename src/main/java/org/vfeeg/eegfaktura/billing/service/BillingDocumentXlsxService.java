@@ -207,7 +207,7 @@ public class BillingDocumentXlsxService {
                             "Erzeuger" : "Verbraucher" : "" , style);
             createCell(xssfSheet, row, columnNumber++, xlsxPositionText(billingDocumentItem), style);
             createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getAmount(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getMeteringPointType()!=null ?
+            createCell(xssfSheet, row, columnNumber++, BillingService.isEnergyItem(billingDocumentItem) ?
                     "kWh" : "", style);
             createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getPricePerUnit(), style);
             createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getPpuUnit()!=null ?

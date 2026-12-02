@@ -218,7 +218,7 @@ public class BillingPdfService {
                 vatSum = vatSum.add(BigDecimalTools.makeZeroIfNull(item.getVatValueInEuro()));
                 grossSum = grossSum.add(BigDecimalTools.makeZeroIfNull(item.getGrossValue()));
                 // Nur Energiepositionen tragen eine kWh-Menge (Zaehlpunktgebuehr nicht)
-                if (item.getMeteringPointType() != null) {
+                if (BillingService.isEnergyItem(item)) {
                     amountSum = amountSum.add(BigDecimalTools.makeZeroIfNull(item.getAmount()));
                     hasEnergy = true;
                 }
@@ -333,7 +333,7 @@ public class BillingPdfService {
         parameterMap.put("vatPercent", BigDecimalTools.makeGermanString(billingDocumentItem.getVatPercent(), "%"));
         parameterMap.put("vatValueInEuro", BigDecimalTools.makeGermanString(billingDocumentItem.getVatValueInEuro(), "€"));
         parameterMap.put("grossValue", BigDecimalTools.makeGermanString(billingDocumentItem.getGrossValue(), "€"));
-        if (billingDocumentItem.getMeteringPointType()!=null) {
+        if (BillingService.isEnergyItem(billingDocumentItem)) {
             parameterMap.put("amount", BigDecimalTools.makeGermanString(billingDocumentItem.getAmount(), "kWh"));
         } else {
             parameterMap.put("amount", "");
