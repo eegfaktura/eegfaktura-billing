@@ -21,11 +21,9 @@ this changelog highlights the changes relevant for overview and operations.
   „keine“ (backend 1.24.0); an empty field still prints no line. **Changes the print image for every community**
   (most of them are Vereine). **Only new documents:** the legal form is stored at the document when it is created
   (new column `billing_document.issuer_legal_form`, Flyway `V1_21`, additive, no backfill); documents created before
-  have none and keep „Firmennummer:“, also when they are rendered again. When a new document is created, a label the
-  community typed into the field itself is removed so it is not printed twice: a leading „ZVR-Zahl:“, „ZVR-Nr.:“,
-  „ZVR:“, „Firmenbuchnummer:“, „Firmennummer:“ or „Registernummer:“ (any case, spaces around it).
-  „FN 123456a“ stays as it is (FN belongs to how the Firmenbuchnummer is written). The master data in the backend
-  are not changed.
+  have none and keep „Firmennummer:“, also when they are rendered again. The number is printed as the community
+  stored it (no removal of a typed „ZVR“ or „FN“; the hint in eegfaktura-web asks for the number only). The master
+  data in the backend are not changed.
 
 ### Contract
 - **Reads the new last column `eeg_legal` of `base.billing_masterdata`** (eegfaktura-backend migration
