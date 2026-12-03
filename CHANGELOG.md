@@ -12,7 +12,9 @@ this changelog highlights the changes relevant for overview and operations.
 - **Spring Boot 4.0.10 / jackson-databind 2.21.8 and 3.1.8** (from Boot 4.0.9 / jackson-databind 2.21.7 and 3.1.7):
   fixes CVE-2026-110879 in `com.fasterxml.jackson.core:jackson-databind` and `tools.jackson.core:jackson-databind`.
   billing's own code activates no polymorphic typing; the upgrade removes the finding. The Boot patch release also
-  moves Spring Framework 7.0.10 → 7.0.11, Spring Security 7.0.8 → 7.0.9 and Hibernate Validator 9.0.2 → 9.0.3.
+  brings the patch releases of its other managed libraries, among them Spring Framework 7.0.10 → 7.0.11, Spring
+  Security 7.0.8 → 7.0.9, Spring Data 2025.1.8 → 2025.1.9, Hibernate Validator 9.0.2 → 9.0.3, Micrometer
+  1.16.8 → 1.16.9 and AspectJ weaver 1.9.25.1 → 1.9.27.
 
 ## [1.15.0] – 2026-12-02
 
