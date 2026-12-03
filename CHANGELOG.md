@@ -8,6 +8,8 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+## [1.15.1] – 2026-12-03
+
 ### Security
 - **Spring Boot 4.0.10 / jackson-databind 2.21.8 and 3.1.8** (from Boot 4.0.9 / jackson-databind 2.21.7 and 3.1.7):
   fixes CVE-2026-110879 in `com.fasterxml.jackson.core:jackson-databind` and `tools.jackson.core:jackson-databind`.
