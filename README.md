@@ -19,7 +19,7 @@ In order to run this container you'll need docker installed.
 
 ## Built with
 
-* Spring Boot 4.0.9
+* Spring Boot 4.0.10
 * Java 21
 * Maven
 * Flyway 11.14
