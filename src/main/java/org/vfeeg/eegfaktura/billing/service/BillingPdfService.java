@@ -299,7 +299,7 @@ public class BillingPdfService {
     }
 
     private static boolean isMeteringPointFeeItem(BillingDocumentItem item) {
-        return item.getText() != null && item.getText().startsWith(BillingService.ZAEHLPUNKTGEBUEHR_TEXT);
+        return BillingService.itemKind(item) == BillingDocumentItemType.METERING_POINT_FEE;
     }
 
     private static HashMap<String, String> labelOnlyRow(String styledText, String rowType) {

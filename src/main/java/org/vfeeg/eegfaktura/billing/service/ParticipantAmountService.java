@@ -48,11 +48,10 @@ public class ParticipantAmountService {
 
         // Energie-Items je Zaehlpunkt aggregieren: seit ZVT kann ein ZP mehrere
         // Positionen (Basis + Zeitfenster) haben -> genau EIN MeteringPoint-Eintrag
-        // je ZP mit der Summe. Zaehlpunktgebuehren tragen seit ZVT ebenfalls eine
-        // meteringPointId (PDF-Gruppierung) und bleiben hier wie bisher aussen vor.
+        // je ZP mit der Summe. Die Positionsart sagt BillingService.itemKind.
         Map<String, MeteringPoint> meteringPointAmounts = new LinkedHashMap<>();
-        billingDocumentItems.stream().filter(billingDocumentItem -> billingDocumentItem.getMeteringPointId()!=null
-                        && !billingDocumentItem.getText().startsWith(BillingService.ZAEHLPUNKTGEBUEHR_TEXT))
+        billingDocumentItems.stream().filter(billingDocumentItem ->
+                        BillingService.itemKind(billingDocumentItem) == BillingDocumentItemType.ENERGY)
                 .forEach(billingDocumentItem -> {
                     MeteringPoint meteringPoint = meteringPointAmounts.computeIfAbsent(
                             billingDocumentItem.getMeteringPointId(), id -> {
@@ -68,25 +67,21 @@ public class ParticipantAmountService {
                 });
         participantAmount.getMeteringPoints().addAll(meteringPointAmounts.values());
 
-        // Jenes Item ohne einer MeteringPointId UND nicht mit dem Text "Zaehlpunktgebuehr" beginnt
-        // ist (aktuell) die Mitgliedsgebühr - ausser der Beitrittsgebuehr (eigenes Feld)
-        billingDocumentItems.stream().filter(billingDocumentItem -> billingDocumentItem.getMeteringPointId()==null
-                && billingDocumentItem.getItemType() != BillingDocumentItemType.JOINING_FEE
-                && !billingDocumentItem.getText().startsWith(BillingService.ZAEHLPUNKTGEBUEHR_TEXT))
+        billingDocumentItems.stream().filter(billingDocumentItem ->
+                        BillingService.itemKind(billingDocumentItem) == BillingDocumentItemType.PARTICIPANT_FEE)
                 .forEach(billingDocumentItem -> participantAmount.setParticipantFee(billingDocumentItem.getGrossValue()));
 
         billingDocumentItems.stream()
-                .filter(billingDocumentItem -> billingDocumentItem.getItemType() == BillingDocumentItemType.JOINING_FEE)
+                .filter(billingDocumentItem ->
+                        BillingService.itemKind(billingDocumentItem) == BillingDocumentItemType.JOINING_FEE)
                 .forEach(billingDocumentItem -> participantAmount.setJoiningFee(
                         participantAmount.getJoiningFee().add(billingDocumentItem.getGrossValue())));
 
-        // Jene Items die mit dem Text "Zaehlpunktgebuehr" beginnen, sind eben solche
-        // und werden hier aufsummiert - ausser der Beitrittsgebuehr, deren Text die Gemeinschaft waehlt (platform#260)
         BigDecimal meteringPointFeeSum = billingDocumentItems.stream()
-                .filter(billingDocumentItem -> billingDocumentItem.getItemType() != BillingDocumentItemType.JOINING_FEE
-                        && billingDocumentItem.getText().startsWith(
-                        BillingService.ZAEHLPUNKTGEBUEHR_TEXT)).map(BillingDocumentItem::getGrossValue)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .filter(billingDocumentItem ->
+                        BillingService.itemKind(billingDocumentItem) == BillingDocumentItemType.METERING_POINT_FEE)
+                .map(BillingDocumentItem::getGrossValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         participantAmount.setMeteringPointFeeSum(participantAmount.getMeteringPointFeeSum().add(meteringPointFeeSum));
 
         // a document with amount 0 is never saved: it has no id and no file (known-errors #13)

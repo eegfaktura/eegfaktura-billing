@@ -922,15 +922,33 @@ public class BillingService {
     }
 
     /**
-     * An energy item (kWh), by its item type. Items without one (written before V1_18 or by an older image)
-     * by the rule used until then: a metering point type and not a metering point fee by its text.
+     * The kind of an item, for every output (PDF, export, participant amounts): its item type; for items without
+     * one (written before V1_18 or by an older image) a metering point fee by its text, an energy item by its
+     * metering point, else the participant fee. The text decides before the type except for the joining fee, whose
+     * text the community chooses (platform#260): a participant fee named „Zählpunktgebühr…“ counts as metering
+     * point fee, as before (decision pending, CQ 261205-mm1-1).
+     */
+    public static BillingDocumentItemType itemKind(BillingDocumentItem item) {
+        if (item.getItemType() == BillingDocumentItemType.JOINING_FEE) {
+            return BillingDocumentItemType.JOINING_FEE;
+        }
+        if (item.getText() != null && item.getText().startsWith(ZAEHLPUNKTGEBUEHR_TEXT)) {
+            return BillingDocumentItemType.METERING_POINT_FEE;
+        }
+        if (item.getItemType() != null) {
+            return item.getItemType();
+        }
+        return item.getMeteringPointId() != null ? BillingDocumentItemType.ENERGY
+                : BillingDocumentItemType.PARTICIPANT_FEE;
+    }
+
+    /**
+     * An energy item with a kWh amount (PDF, export). An item without item type also needs a metering point type
+     * (the rule used until V1_18).
      */
     public static boolean isEnergyItem(BillingDocumentItem item) {
-        if (item.getItemType() != null) {
-            return item.getItemType() == BillingDocumentItemType.ENERGY;
-        }
-        return item.getMeteringPointType() != null
-                && (item.getText() == null || !item.getText().startsWith(ZAEHLPUNKTGEBUEHR_TEXT));
+        return itemKind(item) == BillingDocumentItemType.ENERGY
+                && (item.getItemType() != null || item.getMeteringPointType() != null);
     }
 
     /**
@@ -970,8 +988,7 @@ public class BillingService {
 
         if (BigDecimalTools.isNullOrZero(grossValue)) return; // Keine Nullposition!
 
-        // Gruppierungsschluessel fuer die ZP-Bloecke im PDF; ParticipantAmountService
-        // nimmt Gebuehren-Items weiterhin per Text-Prefix aus den Energie-Betraegen aus.
+        // Gruppierungsschluessel fuer die ZP-Bloecke im PDF; die Positionsart sagt itemKind.
         // Der ZP-Typ fuellt die Export-Spalte "Pos. Zählpunkttyp"; kWh-Ausgaben fragen isEnergyItem.
         newBillingDocumentItem.setItemType(BillingDocumentItemType.METERING_POINT_FEE);
         newBillingDocumentItem.setMeteringPointId(billingMasterdata.getMeteringPointId());
