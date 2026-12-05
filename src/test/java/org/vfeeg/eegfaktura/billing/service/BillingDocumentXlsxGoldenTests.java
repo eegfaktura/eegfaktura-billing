@@ -1,6 +1,7 @@
 package org.vfeeg.eegfaktura.billing.service;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
 import org.vfeeg.eegfaktura.billing.domain.*;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentItemRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentRepository;
@@ -78,7 +79,7 @@ class BillingDocumentXlsxGoldenTests {
         when(itemRepo.findByBillingRunId(run)).thenReturn(items);
         byte[] xlsx = new BillingDocumentXlsxService(docs, itemRepo).createXlsx(run);
 
-        try (ZipFile expected = zip(Files.readAllBytes(Path.of("src/test/resources/golden/xlsx-export.xlsx")));
+        try (ZipFile expected = zip(new ClassPathResource("golden/xlsx-export.xlsx").getContentAsByteArray());
              ZipFile actual = zip(xlsx)) {
             assertThat(names(actual), is(names(expected)));
             for (String name : names(expected)) {
