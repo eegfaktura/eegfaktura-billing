@@ -69,12 +69,9 @@ class CallerEndpointContractTests {
         }
     }
 
-    /**
-     * The routes used by the two callers, as read from their code (M6): 18 web, 20 v3, 21 distinct; plus the web's
-     * settlement state 2026-11-05 (eegfaktura-web#262): 19 web, 22 distinct.
-     */
+    /** How many routes each caller uses, as read from its code (M6): a new or dropped call is noticed here. */
     @Test
-    void theCallersUseTwentyTwoOfTheEndpoints() {
+    void theCallersUseTheRoutesOfTheirFixtures() {
         Set<String> web = routes("eegfaktura-web");
         Set<String> v3 = routes("eegfaktura-v3");
         Set<String> all = new TreeSet<>(web);

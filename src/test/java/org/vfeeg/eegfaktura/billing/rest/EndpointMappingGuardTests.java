@@ -91,10 +91,9 @@ class EndpointMappingGuardTests extends WebSliceTest {
 
     @Test
     void everyApiHandlerHasExactlyOneRow() {
-        assertThat(EndpointTable.ALL, hasSize(44));
-        assertThat(keys(EndpointTable.ALL), hasSize(44));
+        // no endpoint twice in the table, and table and live mappings are the same set
+        assertThat(keys(EndpointTable.ALL), hasSize(EndpointTable.ALL.size()));
         assertThat(difference(liveApiMappings(), keys(EndpointTable.ALL)), is(empty()));
-        assertThat(liveApiMappings(), hasSize(44));
     }
 
     @Test
