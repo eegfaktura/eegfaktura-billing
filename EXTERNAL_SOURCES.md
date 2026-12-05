@@ -34,7 +34,6 @@ artifact's own POM in the local Maven repository on 2026-10-01.
 | `org.postgresql:postgresql` | JDBC driver | from the Spring Boot parent | BSD-2-Clause |
 | `org.flywaydb:flyway-database-postgresql` | schema migrations | from the Spring Boot parent | Apache-2.0 |
 | `com.auth0:java-jwt` | JWT verification | 4.5.0 | MIT |
-| `org.json:json` | reading the token payload | 20250107 | Public Domain |
 | `net.sf.jasperreports:jasperreports` | PDF documents | 7.0.7 | LGPL |
 | `jasperreports-functions`, `-fonts`, `-jdt`, `-pdf` | report functions, fonts, compiler, PDF export | 7.0.2 | LGPL |
 | `org.apache.poi:poi`, `poi-ooxml` | XLSX export | 5.4.1 | Apache-2.0 |
