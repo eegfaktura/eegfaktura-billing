@@ -99,7 +99,8 @@ public class JwtTokenService {
 
     /**
      * The verifier of the key file; built again only when the file changed (a replaced key is picked up without a
-     * restart), so a request does not parse the certificate.
+     * restart), so a request does not parse the certificate. The modification time suffices: a replaced key is a
+     * new file (k8s secret swap, rotation), which always carries a new time.
      */
     private JWTVerifier verifier() throws Exception {
         final Path path = Paths.get(appProperties.getJwtPublicKeyFile());
