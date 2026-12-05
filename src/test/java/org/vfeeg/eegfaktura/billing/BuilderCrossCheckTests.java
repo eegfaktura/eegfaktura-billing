@@ -1,5 +1,6 @@
 package org.vfeeg.eegfaktura.billing;
 
+import org.vfeeg.eegfaktura.billing.support.SyncBilling;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,7 +48,7 @@ class BuilderCrossCheckTests extends PostgresIntegrationTest {
         assertThat(fixture.masterCount(), is(5));
         fixture.createConfig(billingConfigService, fileDataRepository, false);
 
-        DoBillingResults results = billingService.doBilling(fixture.params("QUARTERLY", "Abr_YQ-2023-3", true));
+        DoBillingResults results = SyncBilling.doBilling(billingService, fixture.params("QUARTERLY", "Abr_YQ-2023-3", true));
         assertThat(results.getAbstractText(), is("Abrechnung (Vorschau): erfolgreich abgeschlossen."));
         assertThat(results.getBillingRunId(), notNullValue());
         assertThat(results.getParticipantAmounts().size(), is(3));

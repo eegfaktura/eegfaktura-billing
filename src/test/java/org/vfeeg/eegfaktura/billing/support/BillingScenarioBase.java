@@ -147,7 +147,7 @@ public abstract class BillingScenarioBase extends PostgresIntegrationTest {
     protected DoBillingResults bill(BillingRunFixture world, boolean preview, LocalDate documentDate) {
         DoBillingParams params = params(world, PERIOD, preview);
         params.setClearingDocumentDate(documentDate);
-        return billingService.doBilling(params);
+        return SyncBilling.doBilling(billingService, params);
     }
 
     /** Run parameters of {@code world} for {@code period}, dated {@link #REFERENCE_DATE}. */

@@ -1,5 +1,6 @@
 package org.vfeeg.eegfaktura.billing.scenario;
 
+import org.vfeeg.eegfaktura.billing.support.SyncBilling;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,7 @@ class FinalRunOverlapTests extends BillingScenarioBase {
     }
 
     private void billFinal(String period) {
-        billingService.doBilling(params(period, false));
+        SyncBilling.doBilling(billingService, params(period, false));
     }
 
     @Test
@@ -138,8 +139,8 @@ class FinalRunOverlapTests extends BillingScenarioBase {
     @Test
     void aPreviewIsNotRefusedAndDoesNotRefuse() {
         billFinal(MARCH);
-        billingService.doBilling(params(FIRST_QUARTER, true));
-        billingService.doBilling(params(SECOND_QUARTER, true));
+        SyncBilling.doBilling(billingService, params(FIRST_QUARTER, true));
+        SyncBilling.doBilling(billingService, params(SECOND_QUARTER, true));
 
         billFinal(SECOND_QUARTER);
 
@@ -191,7 +192,7 @@ class FinalRunOverlapTests extends BillingScenarioBase {
 
     @Test
     void aPreviewWithAnUnknownIdentifierStillRuns() {
-        billingService.doBilling(params("Abr_YM-2024-13", true));
+        SyncBilling.doBilling(billingService, params("Abr_YM-2024-13", true));
 
         assertThat(count("billing_run where tenant_id = ?"), is(1));
     }
