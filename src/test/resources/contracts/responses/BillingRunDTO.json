@@ -26,7 +26,7 @@
   "readBy": {
     "eegfaktura-web": {
       "repository": "eegfaktura-web",
-      "commit": "548a7d9a39bf2913f0671b597fdfb7befb8aa09c",
+      "commit": "98cfe353f71ac128cf4b52487578e31032ab5993",
       "date": "2026-11-28",
       "file": "src/models/meteringpoint.model.ts:89-105 (BillingRun)",
       "fields": [
