@@ -112,9 +112,9 @@ class InterruptedRunRecoveryTests extends BillingScenarioBase {
         assertThat(fields(own().get(0)).get("event.action"), is("billing_run.claimed_in_future"));
     }
 
-    /** A run changed between the read and the update: one summary line without ids, none naming a run. */
+    /** A run changed between the read and the update: the update decides, nothing names the run. */
     @Test
-    void aRunChangedMeanwhileGivesOneSummaryLine() {
+    void aRunChangedMeanwhileIsNotNamed() {
         BillingRunRepository repository = Mockito.mock(BillingRunRepository.class);
         BillingRun run = new BillingRun();
         run.setId(UUID.randomUUID());
@@ -124,11 +124,9 @@ class InterruptedRunRecoveryTests extends BillingScenarioBase {
         Mockito.when(repository.findByRunStatus(BillingRunStatus.RUNNING)).thenReturn(List.of(run));
         Mockito.when(repository.failRunning(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(0);
 
-        new InterruptedRunRecovery(repository).failRunsClaimedBefore(STARTED_AT);
+        assertThat(new InterruptedRunRecovery(repository).failRunsClaimedBefore(STARTED_AT), is(0));
 
-        assertThat(lines.list, hasSize(1));
-        assertThat(fields(lines.list.get(0)).get("event.action"), is("billing_run.recovered"));
-        assertThat(lines.list.get(0).getFormattedMessage().contains(run.getId().toString()), is(false));
+        assertThat(lines.list, is(List.of()));
     }
 
     /** The lines of this test's community: the query sees every community of the shared database. */
