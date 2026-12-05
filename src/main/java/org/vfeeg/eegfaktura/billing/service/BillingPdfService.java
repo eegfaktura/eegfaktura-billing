@@ -26,8 +26,7 @@ public class BillingPdfService {
 
     private final static DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd");
 
-    private static JasperReport defaultReport;
-
+    private final JasperReport defaultReport;
     private final BillingDocumentFileRepository billingDocumentFileRepository;
     private final FileDataRepository fileDataRepository;
 
@@ -35,26 +34,18 @@ public class BillingPdfService {
                              FileDataRepository fileDataRepository) {
         this.billingDocumentFileRepository = fileRepository;
         this.fileDataRepository = fileDataRepository;
-    }
-
-    private JasperReport getDefaultReport() {
-        if (defaultReport == null) {
-            try (InputStream defaultTemplateInputStream = new ClassPathResource("BillingDocumentDefaultTemplate.jrxml")
-                    .getInputStream()) {
-                defaultReport = JasperCompileManager.compileReport(defaultTemplateInputStream);
-            } catch (Exception e) {
-                throw new RuntimeException("Failed to create and save PDF for BillingDocument due to "+e.getMessage(), e);
-            }
+        try (InputStream defaultTemplateInputStream = new ClassPathResource("BillingDocumentDefaultTemplate.jrxml")
+                .getInputStream()) {
+            this.defaultReport = JasperCompileManager.compileReport(defaultTemplateInputStream);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to compile the PDF template due to " + e.getMessage(), e);
         }
-        return defaultReport;
     }
 
     public BillingDocumentFile createAndSavePDF(final BillingDocument document, final List<BillingDocumentItem> items,
                                                 final Map<String, BillingMasterdata> meteringPoints,
                                                 final UUID headerImageFileDataId, final UUID footerImageFileDataId,
                                                 boolean isPreview)  {
-
-        JasperReport report = getDefaultReport();
 
         //populate parameters map
         HashMap<String,Object> parameters = new HashMap<>();
@@ -129,7 +120,7 @@ public class BillingPdfService {
 
         byte[] pdfDataBytes;
         try {
-            JasperPrint jprint = JasperFillManager.fillReport(report, parameters, new JREmptyDataSource());
+            JasperPrint jprint = JasperFillManager.fillReport(defaultReport, parameters, new JREmptyDataSource());
             pdfDataBytes = JasperExportManager.exportReportToPdf(jprint);
         } catch (Exception e) {
             throw new RuntimeException("Failed to create report due to "+e.getMessage(), e);
