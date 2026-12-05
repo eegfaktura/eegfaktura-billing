@@ -923,7 +923,8 @@ public class BillingService {
      * one (written before V1_18 or by an older image) a metering point fee by its text, an energy item by its
      * metering point, else the participant fee. The text decides before the type except for the joining fee, whose
      * text the community chooses (platform#260): a participant fee named „Zählpunktgebühr…“ counts as metering
-     * point fee, as before (decision pending, CQ 261205-mm1-1).
+     * point fee, as before (decision pending, CQ 261205-mm1-1). The joining-fee history keeps the same rule in SQL
+     * ({@code BillingDocumentRepository.findEnergyBilledParticipants}).
      */
     public static BillingDocumentItemType itemKind(BillingDocumentItem item) {
         if (item.getItemType() == BillingDocumentItemType.JOINING_FEE) {

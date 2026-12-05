@@ -66,7 +66,8 @@ public interface BillingRunRepository extends JpaRepository<BillingRun, UUID> {
 
     /**
      * Sets the run to FAILED if it is still RUNNING and was claimed before {@code startedAt} (or has no claim time):
-     * its calculation died with an earlier process (tracking billing 261105-mm1, eegfaktura-dev#54 #11). FAILED can be claimed again, so the run can be restarted.
+     * its calculation died with an earlier process (tracking billing 261105-mm1, eegfaktura-dev#54 #11). FAILED can
+     * be claimed again, so the run can be restarted.
      */
     @Modifying
     @Transactional

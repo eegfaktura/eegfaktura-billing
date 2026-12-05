@@ -163,7 +163,7 @@ public class BillingRunService {
         billingRunDTO.setSepaStatusDateTime(billingRun.getSepaStatusDateTime());
         billingRunDTO.setNumberOfInvoices(billingRun.getNumberOfInvoices());
         billingRunDTO.setNumberOfCreditNotes(billingRun.getNumberOfCreditNotes());
-        // only a sent run: the note is written before the first mail, a FAILED or running send has it too
+        // only a sent run: while a FAILED run is re-sent, the column still holds the last send's value
         billingRunDTO.setMailTemplateFallback(BillingDocumentMailService.STATUS_SENT.equals(billingRun.getMailStatus())
                 && billingRun.isMailTemplateFallback());
         return billingRunDTO;
@@ -178,6 +178,7 @@ public class BillingRunService {
         billingRun.setMailStatus(billingRunDTO.getMailStatus());
         billingRun.setMailStatusDateTime(billingRunDTO.getMailStatusDateTime());
         billingRun.setSendMailProtocol(billingRunDTO.getSendMailProtocol());
+        // mailTemplateFallback is written only by the mail run, never taken from the DTO
         billingRun.setSepaStatus(billingRunDTO.getSepaStatus());
         billingRun.setSepaStatusDateTime(billingRunDTO.getSepaStatusDateTime());
         billingRun.setNumberOfInvoices(billingRunDTO.getNumberOfInvoices());

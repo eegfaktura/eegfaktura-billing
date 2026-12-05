@@ -2,7 +2,7 @@
 -- default text because the EEG's own mail text could not be used. Before, BillingRunDTO.mailTemplateFallback searched
 -- the stored send protocol for the note. Existing runs whose protocol holds the note get true, so they keep their
 -- flag; repeating the update changes nothing. An older image ignores the column (inserts get the default).
-alter table if exists billing_run add column if not exists mail_template_fallback boolean not null default false;
+alter table billing_run add column if not exists mail_template_fallback boolean not null default false;
 
 update billing_run set mail_template_fallback = true
 where not mail_template_fallback

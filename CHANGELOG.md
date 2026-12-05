@@ -25,8 +25,11 @@ this changelog highlights the changes relevant for overview and operations.
   otherwise). The migration sets it to true for existing runs whose stored send protocol holds the note „HINWEIS: Die
   angepasste E-Mail-Vorlage konnte nicht verwendet werden …“, so they keep their flag. The JSON field
   `mailTemplateFallback` of `BillingRunDTO` keeps its name and meaning (true only for a sent run, `SENT`); the note
-  stays in the protocol. **Rollback:** an older image ignores the column (its inserts get the default; a mail run of
-  the older image does not write it, so after a later roll-forward such a run shows no hint); the column can stay.
+  stays in the protocol. **Rollback:** an older image ignores the column (its inserts get the default) and never
+  writes it, so a run re-sent on the older image keeps the value of its last send under this version. After rolling
+  forward such a run can lose the hint (the older image fell back, the column says false) or show a stale one (a
+  FAILED run that had fallen back was re-sent successfully with the EEG's own text, the column still says true). The
+  column can stay.
 
 ## [1.15.1] – 2026-12-03
 
