@@ -22,6 +22,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Service
 @Transactional
@@ -37,88 +38,111 @@ public class BillingDocumentXlsxService {
         this.billingDocumentItemRepository = billingDocumentItemRepository;
     }
 
-    private void createXlsxHeaderList(XSSFWorkbook xssfWorkbook, XSSFSheet xssfSheet) {
-        Row row = xssfSheet.createRow(0);
-        CellStyle style = xssfWorkbook.createCellStyle();
+    /** One column of a sheet: header, value of a row and whether the cells carry the date style. */
+    private record Column<R>(String header, Function<R, Object> value, boolean date) {
+
+        static <R> Column<R> of(String header, Function<R, Object> value) {
+            return new Column<>(header, value, false);
+        }
+
+        static <R> Column<R> dateOf(String header, Function<R, Object> value) {
+            return new Column<>(header, value, true);
+        }
+
+        /** The same column for rows that hold the row of this column's type. */
+        <S> Column<S> via(Function<S, R> row) {
+            return new Column<>(header, source -> value.apply(row.apply(source)), date);
+        }
+    }
+
+    private static String nullToEmpty(String text) {
+        return text != null ? text : "";
+    }
+
+    /** The first columns of both sheets: the document, its recipient and its issuer. */
+    private static final List<Column<BillingDocument>> DOCUMENT_COLUMNS = List.of(
+            Column.of("Dokumenttyp", d -> BillingDocument.getDocumentTypeName(d.getBillingDocumentType())),
+            Column.of("Nummer", BillingDocument::getDocumentNumber),
+            Column.dateOf("Datum", BillingDocument::getDocumentDate),
+            Column.of("Abrechnung", BillingDocument::getClearingPeriodIdentifier),
+            Column.of("Empfänger Name", BillingDocument::getRecipientName),
+            Column.of("Empfänger Mitgliedsnummer", BillingDocument::getRecipientParticipantNumber),
+            Column.of("Empfänger Adresse 1", BillingDocument::getRecipientAddressLine1),
+            Column.of("Empfänger Adresse 2", BillingDocument::getRecipientAddressLine2),
+            Column.of("Empfänger Adresse 3", BillingDocument::getRecipientAddressLine3),
+            Column.of("Empfänger Kontoeigner", BillingDocument::getRecipientBankOwner),
+            Column.of("Empfänger Konto IBAN", BillingDocument::getRecipientBankIban),
+            Column.dateOf("Empfänger Mandatsausstellung", BillingDocument::getRecipientSepaMandateIssueDate),
+            Column.of("Empfänger Mandatsreferenz", BillingDocument::getRecipientSepaMandateReference),
+            Column.of("Empfänger Einzugsart", BillingDocument::getRecipientSepaDirectDebit),
+            Column.of("Ersteller Name", BillingDocument::getIssuerName),
+            Column.of("Ersteller BankName", BillingDocument::getIssuerBankName),
+            Column.of("Ersteller IBAN", BillingDocument::getIssuerBankIBAN),
+            Column.of("Ersteller Creditor Id", BillingDocument::getIssuerBankCreditorId));
+
+    /** The last columns of both sheets (the header "Vorame" is the one the community knows). */
+    private static final List<Column<BillingDocument>> NAME_COLUMNS = List.of(
+            Column.of("Empfänger Vorame", d -> nullToEmpty(d.getRecipientFirstname())),
+            Column.of("Empfänger Nachname", d -> nullToEmpty(d.getRecipientLastname())));
+
+    private static final List<Column<BillingDocument>> LIST_COLUMNS = concat(DOCUMENT_COLUMNS, List.of(
+            Column.of("UST Satz 1 (%)", BillingDocument::getVat1Percent),
+            Column.of("UST Satz 1 Summe (Euro)", BillingDocument::getVat1SumInEuro),
+            Column.of("UST Satz 2 (%)", BillingDocument::getVat2Percent),
+            Column.of("UST Satz 2 Summe (Euro)", BillingDocument::getVat2SumInEuro),
+            Column.of("Rechnungsbetrag Netto", BillingDocument::getNetAmountInEuro),
+            Column.of("Rechnungsbetrag Brutto", BillingDocument::getGrossAmountInEuro),
+            Column.of("Ersteller UID", BillingDocument::getIssuerVatId),
+            Column.of("Empfänger UID", BillingDocument::getRecipientVatId)), NAME_COLUMNS);
+
+    private static final List<Column<BillingDocumentItem>> DETAIL_COLUMNS = concat(
+            DOCUMENT_COLUMNS.stream().map(c -> c.via(BillingDocumentItem::getBillingDocument)).toList(),
+            List.of(
+                    Column.<BillingDocumentItem>of("Pos. Zählpunkttyp", i -> i.getMeteringPointType() != null
+                            ? i.getMeteringPointType() == MeteringPointType.PRODUCER ? "Erzeuger" : "Verbraucher"
+                            : ""),
+                    Column.of("Pos. Text", BillingDocumentXlsxService::xlsxPositionText),
+                    Column.of("Pos. Menge", BillingDocumentItem::getAmount),
+                    Column.of("Pos. Mengeneinheit", i -> BillingService.isEnergyItem(i) ? "kWh" : ""),
+                    Column.of("Pos. Preis / Einheit", BillingDocumentItem::getPricePerUnit),
+                    Column.of("Pos. Preis / Einheit Euro/Cent", i -> i.getPpuUnit() != null ? i.getPpuUnit() : "Ct"),
+                    Column.of("Pos. Rabatt %", BillingDocumentItem::getDiscountPercent),
+                    Column.of("Pos. Nettobetrag", BillingDocumentItem::getNetValue),
+                    Column.of("Pos. UST %", BillingDocumentItem::getVatPercent),
+                    Column.of("Pos. UST Betrag", BillingDocumentItem::getVatValueInEuro),
+                    Column.of("Pos. Bruttobetrag", BillingDocumentItem::getGrossValue),
+                    Column.of("Pos. Tarif", BillingDocumentXlsxService::xlsxPositionTariff)),
+            NAME_COLUMNS.stream().map(c -> c.via(BillingDocumentItem::getBillingDocument)).toList());
+
+    @SafeVarargs
+    private static <R> List<Column<R>> concat(List<Column<R>>... parts) {
+        return java.util.Arrays.stream(parts).flatMap(List::stream).toList();
+    }
+
+    /** The sheet: a bold header row, then one row per element. */
+    private <R> void createSheet(XSSFWorkbook xssfWorkbook, String name, List<Column<R>> columns, List<R> rows,
+                                 CellStyle style, CellStyle dateStyle) {
+        XSSFSheet xssfSheet = xssfWorkbook.createSheet(name);
+        Row header = xssfSheet.createRow(0);
+        CellStyle headerStyle = xssfWorkbook.createCellStyle();
         XSSFFont font = xssfWorkbook.createFont();
         font.setBold(true);
         font.setFontHeight(12);
-        style.setFont(font);
-        int columnNumber = 0;
-        createCell(xssfSheet, row, columnNumber++, "Dokumenttyp", style);
-        createCell(xssfSheet, row, columnNumber++, "Nummer", style);
-        createCell(xssfSheet, row, columnNumber++, "Datum", style);
-        createCell(xssfSheet, row, columnNumber++, "Abrechnung", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Name", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Mitgliedsnummer", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Adresse 1", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Adresse 2", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Adresse 3", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Kontoeigner", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Konto IBAN", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Mandatsausstellung", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Mandatsreferenz", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Einzugsart", style);
-        createCell(xssfSheet, row, columnNumber++, "Ersteller Name", style);
-        createCell(xssfSheet, row, columnNumber++, "Ersteller BankName", style);
-        createCell(xssfSheet, row, columnNumber++, "Ersteller IBAN", style);
-        createCell(xssfSheet, row, columnNumber++, "Ersteller Creditor Id", style);
-        createCell(xssfSheet, row, columnNumber++, "UST Satz 1 (%)", style);
-        createCell(xssfSheet, row, columnNumber++, "UST Satz 1 Summe (Euro)", style);
-        createCell(xssfSheet, row, columnNumber++, "UST Satz 2 (%)", style);
-        createCell(xssfSheet, row, columnNumber++, "UST Satz 2 Summe (Euro)", style);
-        createCell(xssfSheet, row, columnNumber++, "Rechnungsbetrag Netto", style);
-        createCell(xssfSheet, row, columnNumber++, "Rechnungsbetrag Brutto", style);
-        createCell(xssfSheet, row, columnNumber++, "Ersteller UID", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger UID", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Vorame", style);
-        createCell(xssfSheet, row, columnNumber, "Empfänger Nachname", style);
+        headerStyle.setFont(font);
+        for (int column = 0; column < columns.size(); column++) {
+            createCell(header, column, columns.get(column).header(), headerStyle);
+        }
+        int rowCount = 1;
+        for (R element : rows) {
+            Row row = xssfSheet.createRow(rowCount++);
+            for (int column = 0; column < columns.size(); column++) {
+                Column<R> definition = columns.get(column);
+                createCell(row, column, definition.value().apply(element), definition.date() ? dateStyle : style);
+            }
+        }
     }
 
-    private void createXlsxHeaderDetails(XSSFWorkbook xssfWorkbook, XSSFSheet xssfSheet) {
-        Row row = xssfSheet.createRow(0);
-        CellStyle style = xssfWorkbook.createCellStyle();
-        XSSFFont font = xssfWorkbook.createFont();
-        font.setBold(true);
-        font.setFontHeight(12);
-        style.setFont(font);
-        int columnNumber = 0;
-        createCell(xssfSheet, row, columnNumber++, "Dokumenttyp", style);
-        createCell(xssfSheet, row, columnNumber++, "Nummer", style);
-        createCell(xssfSheet, row, columnNumber++, "Datum", style);
-        createCell(xssfSheet, row, columnNumber++, "Abrechnung", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Name", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Mitgliedsnummer", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Adresse 1", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Adresse 2", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Adresse 3", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Kontoeigner", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Konto IBAN", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Mandatsausstellung", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Mandatsreferenz", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Einzugsart", style);
-        createCell(xssfSheet, row, columnNumber++, "Ersteller Name", style);
-        createCell(xssfSheet, row, columnNumber++, "Ersteller BankName", style);
-        createCell(xssfSheet, row, columnNumber++, "Ersteller IBAN", style);
-        createCell(xssfSheet, row, columnNumber++, "Ersteller Creditor Id", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Zählpunkttyp", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Text", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Menge", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Mengeneinheit", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Preis / Einheit", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Preis / Einheit Euro/Cent", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Rabatt %", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Nettobetrag", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. UST %", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. UST Betrag", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Bruttobetrag", style);
-        createCell(xssfSheet, row, columnNumber++, "Pos. Tarif", style);
-        createCell(xssfSheet, row, columnNumber++, "Empfänger Vorame", style);
-        createCell(xssfSheet, row, columnNumber, "Empfänger Nachname", style);
-    }
-
-    private void createCell(XSSFSheet xssfSheet, Row row, int columnNumber, Object valueOfCell, CellStyle style) {
-        //xssfSheet.autoSizeColumn(columnNumber);
+    private void createCell(Row row, int columnNumber, Object valueOfCell, CellStyle style) {
         Cell cell = row.createCell(columnNumber);
         if (valueOfCell instanceof Integer) {
             cell.setCellValue((Integer) valueOfCell);
@@ -134,96 +158,7 @@ public class BillingDocumentXlsxService {
         }
         cell.setCellStyle(style);
     }
-    private void createRowsList(CellStyle style, CellStyle dateStyle, XSSFSheet xssfSheet,
-                                List<BillingDocument> billingDocuments) {
-        int rowCount = 1;
 
-        for (BillingDocument billingDocument : billingDocuments) {
-            Row row = xssfSheet.createRow(rowCount++);
-            int columnNumber = 0;
-            createCell(xssfSheet, row, columnNumber++,
-                    BillingDocument.getDocumentTypeName(billingDocument.getBillingDocumentType()), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getDocumentNumber(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getDocumentDate(), dateStyle);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getClearingPeriodIdentifier(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientName(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientParticipantNumber(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientAddressLine1(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientAddressLine2(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientAddressLine3(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientBankOwner(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientBankIban(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientSepaMandateIssueDate(), dateStyle);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientSepaMandateReference(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientSepaDirectDebit(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getIssuerName(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getIssuerBankName(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getIssuerBankIBAN(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getIssuerBankCreditorId(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getVat1Percent(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getVat1SumInEuro(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getVat2Percent(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getVat2SumInEuro(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getNetAmountInEuro(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getGrossAmountInEuro(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getIssuerVatId(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientVatId(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientFirstname() != null
-                    ? billingDocument.getRecipientFirstname() : "", style);
-            createCell(xssfSheet, row, columnNumber, billingDocument.getRecipientLastname() != null
-                    ? billingDocument.getRecipientLastname() : "", style);
-        }
-    }
-
-    private void createRowsDetails(CellStyle style, CellStyle dateStyle, XSSFSheet xssfSheet,
-                                List<BillingDocumentItem> billingDocumentItems) {
-        int rowCount = 1;
-
-        for (BillingDocumentItem billingDocumentItem : billingDocumentItems) {
-            Row row = xssfSheet.createRow(rowCount++);
-            BillingDocument billingDocument = billingDocumentItem.getBillingDocument();
-            int columnNumber = 0;
-            createCell(xssfSheet, row, columnNumber++,
-                    BillingDocument.getDocumentTypeName(billingDocument.getBillingDocumentType()), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getDocumentNumber(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getDocumentDate(), dateStyle);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getClearingPeriodIdentifier(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientName(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientParticipantNumber(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientAddressLine1(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientAddressLine2(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientAddressLine3(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientBankOwner(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientBankIban(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientSepaMandateIssueDate(), dateStyle);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientSepaMandateReference(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientSepaDirectDebit(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getIssuerName(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getIssuerBankName(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getIssuerBankIBAN(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getIssuerBankCreditorId(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getMeteringPointType() != null ?
-                    billingDocumentItem.getMeteringPointType() == MeteringPointType.PRODUCER ?
-                            "Erzeuger" : "Verbraucher" : "" , style);
-            createCell(xssfSheet, row, columnNumber++, xlsxPositionText(billingDocumentItem), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getAmount(), style);
-            createCell(xssfSheet, row, columnNumber++, BillingService.isEnergyItem(billingDocumentItem) ?
-                    "kWh" : "", style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getPricePerUnit(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getPpuUnit()!=null ?
-                    billingDocumentItem.getPpuUnit() : "Ct", style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getDiscountPercent(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getNetValue(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getVatPercent(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getVatValueInEuro(), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocumentItem.getGrossValue(), style);
-            createCell(xssfSheet, row, columnNumber++, xlsxPositionTariff(billingDocumentItem), style);
-            createCell(xssfSheet, row, columnNumber++, billingDocument.getRecipientFirstname() != null
-                    ? billingDocument.getRecipientFirstname() : "", style);
-            createCell(xssfSheet, row, columnNumber, billingDocument.getRecipientLastname() != null
-                    ? billingDocument.getRecipientLastname() : "", style);
-        }
-    }
     /**
      * Spalte "Pos. Text": fuer Erzeuger-/Verbraucher-Positionen nur die
      * Anlagen-/Zaehlpunkt-Zeilen (Anlage-Name / Anlage-Nr. / ZP), ohne das
@@ -283,13 +218,8 @@ public class BillingDocumentXlsxService {
         dateStyle.setDataFormat(format);
         dateStyle.setFont(dateStylefont);
 
-        XSSFSheet xssfSheetList = xssfWorkbook.createSheet("Liste");
-        createXlsxHeaderList(xssfWorkbook, xssfSheetList);
-        createRowsList(style, dateStyle, xssfSheetList, billingDocuments);
-
-        XSSFSheet xssfSheetDetails = xssfWorkbook.createSheet("Details");
-        createXlsxHeaderDetails(xssfWorkbook, xssfSheetDetails);
-        createRowsDetails(style, dateStyle, xssfSheetDetails, billingDocumentItems);
+        createSheet(xssfWorkbook, "Liste", LIST_COLUMNS, billingDocuments, style, dateStyle);
+        createSheet(xssfWorkbook, "Details", DETAIL_COLUMNS, billingDocumentItems, style, dateStyle);
 
         ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
         xssfWorkbook.write(byteArrayOutputStream);
