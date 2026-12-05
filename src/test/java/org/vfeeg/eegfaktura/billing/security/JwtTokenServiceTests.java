@@ -92,7 +92,14 @@ class JwtTokenServiceTests {
     @Test
     void aTokenWithoutUsernameIsRejected() {
         assertThat(check(JWT.create().withExpiresAt(Instant.now().plusSeconds(600))), is(nullValue()));
-        assertThat(check(JWT.create().withClaim("preferred_username", 5)), is(nullValue()));
+        assertThat(check(JWT.create().withClaim("preferred_username", 5).withExpiresAt(Instant.now().plusSeconds(600))),
+                is(nullValue()));
+    }
+
+    // tracking billing 261205-mm4: exp is required, not only checked when present
+    @Test
+    void aTokenWithoutExpIsRejected() {
+        assertThat(check(JWT.create().withClaim("preferred_username", "anna")), is(nullValue()));
     }
 
     @Test

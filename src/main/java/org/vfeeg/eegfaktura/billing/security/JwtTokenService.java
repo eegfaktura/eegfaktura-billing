@@ -110,7 +110,9 @@ public class JwtTokenService {
             var certificate = CertificateFactory.getInstance("X.509")
                     .generateCertificate(new ByteArrayInputStream(Files.readAllBytes(path)));
             current = new KeyVerifier(modified, JWT.require(
-                    Algorithm.RSA256((RSAPublicKey) certificate.getPublicKey(), null)).acceptLeeway(60).build());
+                    Algorithm.RSA256((RSAPublicKey) certificate.getPublicKey(), null))
+                    .withClaimPresence("exp") // java-jwt checks exp only when present; a token without one is refused
+                    .acceptLeeway(60).build());
             keyVerifier = current;
         }
         return current.verifier();

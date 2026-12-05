@@ -32,6 +32,10 @@ this changelog highlights the changes relevant for overview and operations.
   FAILED run that had fallen back was re-sent successfully with the EEG's own text, the column still says true). The
   column can stay.
 
+### Security
+
+- **Token check** (tracking billing 261205-mm4): security relevant — details not published.
+
 ## [1.15.1] – 2026-12-03
 
 ### Security
