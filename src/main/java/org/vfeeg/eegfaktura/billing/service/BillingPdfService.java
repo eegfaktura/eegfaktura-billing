@@ -200,7 +200,7 @@ public class BillingPdfService {
 
             String header = blockHeader(meteringPointId,
                     meteringPoints != null ? meteringPoints.get(meteringPointId) : null, discountPercent);
-            rows.add(labelOnlyRow("<b>" + escapeStyled(header.toString()) + "</b>", "H"));
+            rows.add(labelOnlyRow("<b>" + escapeStyled(header) + "</b>", "H"));
 
             BigDecimal netSum = BigDecimal.ZERO;
             BigDecimal vatSum = BigDecimal.ZERO;

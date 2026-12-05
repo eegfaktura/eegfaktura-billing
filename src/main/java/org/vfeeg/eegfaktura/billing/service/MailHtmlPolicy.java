@@ -289,11 +289,11 @@ public class MailHtmlPolicy {
         return links;
     }
 
-    /** Placeholder keys, mailfile ids and the plain text of a sanitized HTML. */
     /** Where a placeholder is used: its element and whether it is on the top level. */
     public record PlaceholderUse(String key, String element, boolean topLevel) {
     }
 
+    /** Placeholder keys, mailfile ids and the plain text of a sanitized HTML. */
     public record Inspection(Set<String> placeholderKeys, Set<String> fileIds, StringBuilder text,
                              List<PlaceholderUse> placeholderUses) {
         /** True if the HTML has neither visible text, nor placeholders, nor images. */

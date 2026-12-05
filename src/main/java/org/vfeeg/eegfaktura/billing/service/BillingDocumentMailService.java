@@ -150,20 +150,16 @@ public class BillingDocumentMailService {
         // only a final run is mailed: a preview (NEW), a running or failed run never (platform#255; before, a direct
         // call could mail preview PDFs, the web UI offers sending for DONE runs only)
         if (billingRun.getRunStatus() != BillingRunStatus.DONE) {
-            throw new RuntimeException("Mailversand fuer "+billingRun.getClearingPeriodIdentifier()+" ("
-                    +billingRun.getId()+") nicht moeglich. Nur eine endgueltige Abrechnung wird versendet, Status = "
-                    +billingRun.getRunStatus());
+            throw mailRunNotPossible(billingRun, "Nur eine endgueltige Abrechnung wird versendet, Status = "
+                    + billingRun.getRunStatus());
         }
         var mailStatus = billingRun.getMailStatus();
         if (mailStatus!=null && !mailStatus.isEmpty() && !STATUS_FAILED.equals(mailStatus)) {
-            var errorText = "Mailversand fuer "+billingRun.getClearingPeriodIdentifier()+" ("
-                    +billingRun.getId()+") nicht moeglich. Status = "+mailStatus;
-            throw new RuntimeException(errorText);
+            throw mailRunNotPossible(billingRun, "Status = " + mailStatus);
         }
         // two simultaneous calls both pass the check above: only the claim has one winner (known-errors #18)
         if (billingRunRepository.claimMailRun(billingRunId, STATUS_IN_PROGRESS) == 0) {
-            throw new RuntimeException("Mailversand fuer "+billingRun.getClearingPeriodIdentifier()+" ("
-                    +billingRun.getId()+") nicht moeglich. Ein anderer Versand hat ihn gerade begonnen");
+            throw mailRunNotPossible(billingRun, "Ein anderer Versand hat ihn gerade begonnen");
         }
 
         StringBuilder sendProtocolStringBuilder = new StringBuilder();
@@ -219,6 +215,11 @@ public class BillingDocumentMailService {
             }
             throw e;
         }
+    }
+
+    private static RuntimeException mailRunNotPossible(BillingRun billingRun, String reason) {
+        return new RuntimeException("Mailversand fuer " + billingRun.getClearingPeriodIdentifier() + " ("
+                + billingRun.getId() + ") nicht moeglich. " + reason);
     }
 
     /** Writes the final status and the protocol; the run never ends "IN PROGRESS" while the database answers. */
