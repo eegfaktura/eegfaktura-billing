@@ -1,5 +1,6 @@
 package org.vfeeg.eegfaktura.billing.service;
 
+import org.springframework.stereotype.Component;
 import jakarta.persistence.EntityManager;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.multipart.MultipartFile;
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
  * rendering, deleting. A collaborator of {@link MailTemplateService}, which does the tenant
  * normalization and the catalog lookup before calling it.
  */
+@Component
 class MailTemplateFiles {
 
     /** Drafts older than this are not listed, not counted and removed by the next save. */

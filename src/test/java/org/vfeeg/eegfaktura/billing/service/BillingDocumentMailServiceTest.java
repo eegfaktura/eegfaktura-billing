@@ -66,7 +66,7 @@ class BillingDocumentMailServiceTest {
         MailHtmlPolicy realPolicy = new MailHtmlPolicy();
         MailTemplateCatalog catalog = new MailTemplateCatalog(realPolicy);
         policy = spy(realPolicy);
-        MailTemplateService mailTemplateService = new MailTemplateService(catalog, policy,
+        MailTemplateService mailTemplateService = MailTemplateServices.create(catalog, policy,
                 new MailTemplateRenderer(policy), templateRepository, templateFileRepository, fileDataRepository,
                 mock(BillingMasterdataRepository.class), mock(BillingConfigRepository.class), emailService,
                 new AppProperties(), mock(jakarta.persistence.EntityManager.class));

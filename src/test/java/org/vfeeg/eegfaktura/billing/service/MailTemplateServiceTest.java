@@ -50,7 +50,7 @@ class MailTemplateServiceTest {
     @BeforeEach
     void setUp() {
         MailHtmlPolicy policy = new MailHtmlPolicy();
-        service = new MailTemplateService(new MailTemplateCatalog(policy), policy, new MailTemplateRenderer(policy),
+        service = MailTemplateServices.create(new MailTemplateCatalog(policy), policy, new MailTemplateRenderer(policy),
                 templateRepository, fileRepository, fileDataRepository, mock(BillingMasterdataRepository.class),
                 mock(BillingConfigRepository.class), emailService, new AppProperties(),
                 mock(jakarta.persistence.EntityManager.class));
