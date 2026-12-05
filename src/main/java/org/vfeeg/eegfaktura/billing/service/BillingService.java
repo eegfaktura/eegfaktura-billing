@@ -43,7 +43,7 @@ public class BillingService {
             + " nur ein Jahr, Halbjahr, Quartal oder Monat.";
     static final String NO_MATCHING_ALLOCATIONS_TEXT = "Keine der übergebenen Energiemengen passt zu einem"
             + " Mitglied/Zählpunkt der Stammdaten – es wurde kein Beleg erstellt.";
-    static final String PREVIEW_ONLY_FOR_AREA_TEXT = "Für Peer-to-Peer und Eigenversorgung erstellt eegfaktura nur"
+    public static final String PREVIEW_ONLY_FOR_AREA_TEXT = "Für Peer-to-Peer und Eigenversorgung erstellt eegfaktura nur"
             + " eine Vorschau, keine endgültige Abrechnung.";
     // Gemeinschaftstypen mit Vorschau, aber ohne endgueltigen Lauf (base.eeg.area; platform#229, seit platform#255)
     static final Set<String> AREAS_PREVIEW_ONLY = Set.of("P2P", "EVA");

@@ -272,7 +272,7 @@ class BillingDocumentMailServiceTests {
 
         RuntimeException error = assertThrows(RuntimeException.class, () -> service.sendAllBillingDocuments(RUN_ID));
 
-        assertThat(error.getMessage(), containsString("Nur eine endgueltige Abrechnung wird versendet, Status = " + status));
+        assertThat(error.getMessage(), containsString(BillingDocumentMailService.ONLY_FINAL_RUN_TEXT + status));
         verify(billingRunRepository, never()).claimMailRun(any(), any());
         verifyNoInteractions(emailService, billingDocumentRepository);
     }

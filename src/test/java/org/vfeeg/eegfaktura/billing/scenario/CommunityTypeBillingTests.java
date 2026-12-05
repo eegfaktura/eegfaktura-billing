@@ -40,9 +40,6 @@ import static org.hamcrest.Matchers.nullValue;
  */
 class CommunityTypeBillingTests extends BillingScenarioBase {
 
-    private static final String PREVIEW_ONLY = "Für Peer-to-Peer und Eigenversorgung erstellt eegfaktura nur"
-            + " eine Vorschau, keine endgültige Abrechnung.";
-
     @Autowired
     private BillingResource billingResource;
     @Autowired
@@ -77,7 +74,7 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
         ResponseEntity<DoBillingResults> response = billingResource.startBilling(oneAllocationParams(world, PERIOD, false));
 
         assertThat(response.getStatusCode(), is(HttpStatus.BAD_REQUEST));
-        assertThat(response.getBody().getAbstractText(), is(PREVIEW_ONLY));
+        assertThat(response.getBody().getAbstractText(), is(BillingService.PREVIEW_ONLY_FOR_AREA_TEXT));
         assertThat(response.getBody().getBillingRunId(), nullValue());
         assertThat(count("billing_run where tenant_id = ?"), is(0));
         // eegfaktura-dev#56 #12: the refusal has a line of its own, not only the access line
@@ -106,7 +103,7 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
         ResponseEntity<DoBillingResults> response = billingResource.startBilling(params);
 
         assertThat(response.getStatusCode(), is(HttpStatus.BAD_REQUEST));
-        assertThat(response.getBody().getAbstractText(), is(PREVIEW_ONLY));
+        assertThat(response.getBody().getAbstractText(), is(BillingService.PREVIEW_ONLY_FOR_AREA_TEXT));
         assertThat(count("billing_run where upper(tenant_id) = ?"), is(0));
     }
 
@@ -120,7 +117,7 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
         ResponseEntity<DoBillingResults> response = billingResource.startBilling(oneAllocationParams(world, PERIOD, false));
 
         assertThat(response.getStatusCode(), is(HttpStatus.BAD_REQUEST));
-        assertThat(response.getBody().getAbstractText(), is(PREVIEW_ONLY));
+        assertThat(response.getBody().getAbstractText(), is(BillingService.PREVIEW_ONLY_FOR_AREA_TEXT));
         assertThat(count("billing_run where tenant_id = ?"), is(1));
         assertThat(billingRunRepository.findById(earlier.getId()).orElseThrow().getRunStatus(),
                 is(BillingRunStatus.NEW));

@@ -35,6 +35,8 @@ public class BillingDocumentMailService {
      */
     static final String TEMPLATE_FALLBACK_NOTE = "HINWEIS: Die angepasste E-Mail-Vorlage konnte nicht verwendet "
             + "werden, es wurde der Standardtext versendet. ";
+    /** Reason when a run that is not final is to be mailed, followed by its status. */
+    static final String ONLY_FINAL_RUN_TEXT = "Nur eine endgueltige Abrechnung wird versendet, Status = ";
     /** Run protocol note when the mail run ended on an exception instead of a result. */
     static final String ABORTED_NOTE = "ABBRUCH: Der Mailversand wurde wegen eines Fehlers beendet. ";
 
@@ -150,8 +152,7 @@ public class BillingDocumentMailService {
         // only a final run is mailed: a preview (NEW), a running or failed run never (platform#255; before, a direct
         // call could mail preview PDFs, the web UI offers sending for DONE runs only)
         if (billingRun.getRunStatus() != BillingRunStatus.DONE) {
-            throw mailRunNotPossible(billingRun, "Nur eine endgueltige Abrechnung wird versendet, Status = "
-                    + billingRun.getRunStatus());
+            throw mailRunNotPossible(billingRun, ONLY_FINAL_RUN_TEXT + billingRun.getRunStatus());
         }
         var mailStatus = billingRun.getMailStatus();
         if (mailStatus!=null && !mailStatus.isEmpty() && !STATUS_FAILED.equals(mailStatus)) {
