@@ -4,7 +4,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentNumber;
-import org.vfeeg.eegfaktura.billing.domain.BillingDocumentType;
 
 import java.util.UUID;
 
