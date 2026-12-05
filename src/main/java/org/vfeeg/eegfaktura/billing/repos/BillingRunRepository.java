@@ -25,6 +25,15 @@ public interface BillingRunRepository extends JpaRepository<BillingRun, UUID> {
 
     List<BillingRun> findByTenantIdIgnoreCaseAndRunStatus(String tenantId, BillingRunStatus runStatus);
 
+    /**
+     * The final runs that count (DONE with documents) of the community, tenant compared case-insensitively: the
+     * overlap check of a final run and the settlement state read the same runs.
+     */
+    @Query("select b from BillingRun b where upper(b.tenantId) = upper(:tenantId)"
+            + " and b.runStatus = org.vfeeg.eegfaktura.billing.domain.BillingRunStatus.DONE"
+            + " and exists (select d.id from BillingDocument d where d.billingRun = b)")
+    List<BillingRun> findFinalRunsWithDocuments(@Param("tenantId") String tenantId);
+
     List<BillingRun> findByTenantIdAndClearingPeriodTypeAndClearingPeriodIdentifier(String tenantId,
                                                                                     String clearingPeriodType,
                                                                                     String clearingPeriodIdentifier);

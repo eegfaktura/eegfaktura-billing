@@ -82,16 +82,15 @@ public class BillingRunService {
      */
     public SettlementState findSettlementState(final String tenantId) {
         final SettlementState state = new SettlementState();
-        state.setFinalPeriods(periods(tenantId, BillingRunStatus.DONE, true));
-        state.setRunningPeriods(periods(tenantId, BillingRunStatus.RUNNING, false));
+        state.setFinalPeriods(periods(billingRunRepository.findFinalRunsWithDocuments(tenantId)));
+        state.setRunningPeriods(periods(
+                billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(tenantId, BillingRunStatus.RUNNING)));
         return state;
     }
 
-    private List<String> periods(final String tenantId, final BillingRunStatus status,
-                                 final boolean withDocumentsOnly) {
-        return billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(tenantId, status).stream()
+    private static List<String> periods(final List<BillingRun> runs) {
+        return runs.stream()
                 .filter(run -> run.getClearingPeriodIdentifier() != null)
-                .filter(run -> !withDocumentsOnly || billingDocumentRepository.existsByBillingRunId(run.getId()))
                 .map(BillingRun::getClearingPeriodIdentifier)
                 .distinct()
                 .sorted()

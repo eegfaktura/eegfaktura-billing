@@ -47,16 +47,16 @@ class SettlementStateTests {
         service = new BillingRunService(billingRunRepository, billingDocumentRepository,
                 billingDocumentItemRepository, billingDocumentFileRepository, fileDataRepository);
         lenient().when(billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(any(), any())).thenReturn(List.of());
+        lenient().when(billingRunRepository.findFinalRunsWithDocuments(any())).thenReturn(List.of());
     }
 
+    /** The query delivers the DONE runs with documents (SettlementStateScenarioTests, FinalRunOverlapTests). */
     @Test
-    void finalPeriodsAreDoneRunsWithDocumentsWithoutDuplicatesSorted() {
-        BillingRun march = run("Abr_YM-2026-3", true);
-        BillingRun marchAgain = run("Abr_YM-2026-3", true);
-        BillingRun quarter = run("Abr_YQ-2025-4", true);
-        BillingRun empty = run("Abr_YM-2026-4", false);
-        when(billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(TENANT, BillingRunStatus.DONE))
-                .thenReturn(List.of(quarter, march, empty, marchAgain));
+    void finalPeriodsAreTheFinalRunsWithDocumentsWithoutDuplicatesSorted() {
+        BillingRun march = run("Abr_YM-2026-3");
+        BillingRun marchAgain = run("Abr_YM-2026-3");
+        BillingRun quarter = run("Abr_YQ-2025-4");
+        when(billingRunRepository.findFinalRunsWithDocuments(TENANT)).thenReturn(List.of(quarter, march, marchAgain));
 
         SettlementState state = service.findSettlementState(TENANT);
 
@@ -67,7 +67,7 @@ class SettlementStateTests {
     /** A running calculation counts whatever it is (billing does not store whether it is a preview). */
     @Test
     void runningPeriodsAreListedEvenWithoutDocuments() {
-        BillingRun running = run("Abr_YM-2026-4", false);
+        BillingRun running = run("Abr_YM-2026-4");
         when(billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(TENANT, BillingRunStatus.RUNNING))
                 .thenReturn(List.of(running));
 
@@ -79,18 +79,16 @@ class SettlementStateTests {
 
     @Test
     void aRunWithoutIdentifierIsLeftOut() {
-        BillingRun unnamed = run(null, true);
-        when(billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(TENANT, BillingRunStatus.DONE))
-                .thenReturn(List.of(unnamed));
+        BillingRun unnamed = run(null);
+        when(billingRunRepository.findFinalRunsWithDocuments(TENANT)).thenReturn(List.of(unnamed));
 
         assertThat(service.findSettlementState(TENANT).getFinalPeriods(), empty());
     }
 
-    private BillingRun run(String identifier, boolean withDocuments) {
+    private static BillingRun run(String identifier) {
         BillingRun run = new BillingRun();
         run.setId(UUID.randomUUID());
         run.setClearingPeriodIdentifier(identifier);
-        lenient().when(billingDocumentRepository.existsByBillingRunId(run.getId())).thenReturn(withDocuments);
         return run;
     }
 }

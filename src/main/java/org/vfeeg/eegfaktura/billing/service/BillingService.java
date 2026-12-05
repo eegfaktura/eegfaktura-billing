@@ -183,11 +183,8 @@ public class BillingService {
         if (months.isEmpty()) {
             throw new IllegalArgumentException(UNKNOWN_PERIOD_TEXT);
         }
-        for (BillingRun run : billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(
-                doBillingParams.getTenantId(), BillingRunStatus.DONE)) {
-            boolean overlaps = ClearingPeriodMonths.of(run.getClearingPeriodIdentifier())
-                    .filter(months.get()::overlaps).isPresent();
-            if (overlaps && billingDocumentRepository.existsByBillingRunId(run.getId())) {
+        for (BillingRun run : billingRunRepository.findFinalRunsWithDocuments(doBillingParams.getTenantId())) {
+            if (ClearingPeriodMonths.of(run.getClearingPeriodIdentifier()).filter(months.get()::overlaps).isPresent()) {
                 throw new BillingPeriodOverlapException(String.format("Für den Zeitraum %s ist schon eine"
                                 + " Abrechnung abgeschlossen. Ein weiterer Lauf würde dieselbe Energie doppelt abrechnen.",
                         ClearingPeriodIdentifierTool.asText(run.getClearingPeriodIdentifier())));
