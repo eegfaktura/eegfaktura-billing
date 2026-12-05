@@ -3,20 +3,15 @@ package org.vfeeg.eegfaktura.billing;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 import org.vfeeg.eegfaktura.billing.model.Allocation;
 import org.vfeeg.eegfaktura.billing.model.DoBillingParams;
 import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
 import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
+import org.vfeeg.eegfaktura.billing.support.PostgresIntegrationTest;
 import org.vfeeg.eegfaktura.billing.service.BillingConfigService;
 import org.vfeeg.eegfaktura.billing.service.BillingService;
 import org.vfeeg.eegfaktura.billing.support.AllocationBuilder;
@@ -33,27 +28,12 @@ import static org.vfeeg.eegfaktura.billing.support.BillingScenarioBase.participa
  * Statusmaschine des asynchronen Abrechnungslaufs (konzept-async-billing-run.md):
  * atomarer Claim, FAILED-Neustart, Preview -> NEW, DONE/CANCELLED-Guard.
  */
-@SpringBootTest
-@Testcontainers
 @Transactional
 @SqlConfig(encoding = "UTF-8")
 // legt base.billing_masterdata an (View-Ersatz im Testcontainer); seit platform#229 liest schon die Annahme
 // des Laufs die Stammdaten (Gemeinschaftstyp), also jeder Test
 @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
-class AsyncBillingRunTests {
-
-    @Container
-    public static PostgreSQLContainer postgreSQLContainer = new PostgreSQLContainer("postgres:15-alpine")
-            .withUsername("sa")
-            .withPassword("sa")
-            .withReuse(true);
-
-    @DynamicPropertySource
-    static void postgresqlProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgreSQLContainer::getJdbcUrl);
-        registry.add("spring.datasource.password", postgreSQLContainer::getPassword);
-        registry.add("spring.datasource.username", postgreSQLContainer::getUsername);
-    }
+class AsyncBillingRunTests extends PostgresIntegrationTest {
 
     @Autowired
     BillingService billingService;

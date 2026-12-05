@@ -24,8 +24,6 @@ public class BillingDocumentNumberGeneratorImpl implements BillingDocumentNumber
      * </ul>
      * Hinweis: sequenceNumberLength muss ein Wert zwischen 1 und 10 sein. Sonst wird dieser auf 5 (=default) gestellt
      */
-    //
-    //
     public BillingDocumentNumber getNext(String tenantId, int year, String prefix, Long start, int sequenceNumberLength) {
         if (sequenceNumberLength<=0 || sequenceNumberLength>10) {
             sequenceNumberLength = 5; //default

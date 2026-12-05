@@ -85,6 +85,11 @@ public final class TestTokens {
         return claims(tenants, accessGroups).sign(ALGORITHM);
     }
 
+    /** Signs the claims the caller put into the builder with the key the service knows. */
+    public static String signed(JWTCreator.Builder builder) {
+        return builder.sign(ALGORITHM);
+    }
+
     /** Valid claims, expired two minutes ago (the service accepts 60 s leeway). */
     public static String expired() {
         return claims(List.of(OWN), List.of(ADMIN_GROUP))

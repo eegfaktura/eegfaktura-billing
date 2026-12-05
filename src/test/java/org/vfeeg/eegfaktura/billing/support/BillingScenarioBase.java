@@ -3,11 +3,8 @@ package org.vfeeg.eegfaktura.billing.support;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentItem;
@@ -49,8 +46,7 @@ import static org.hamcrest.Matchers.nullValue;
  * deletes all rows of that community afterwards, including the committed rows of
  * {@code base.billing_masterdata}. Dates come from {@link #REFERENCE_DATE}, never from {@code LocalDate.now()}.
  */
-@SpringBootTest
-public abstract class BillingScenarioBase {
+public abstract class BillingScenarioBase extends PostgresIntegrationTest {
 
     public static final LocalDate REFERENCE_DATE = LocalDate.of(2024, 6, 28);
     public static final String PERIOD_TYPE = "QUARTERLY";
@@ -83,11 +79,6 @@ public abstract class BillingScenarioBase {
 
     /** The community of the current test, unique per test in this JVM. */
     protected String tenant;
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        PostgresContainerHolder.register(registry);
-    }
 
     @BeforeEach
     protected void newTenant() {
@@ -156,7 +147,7 @@ public abstract class BillingScenarioBase {
     protected DoBillingResults bill(BillingRunFixture world, boolean preview, LocalDate documentDate) {
         DoBillingParams params = params(world, PERIOD, preview);
         params.setClearingDocumentDate(documentDate);
-        return billingService.doBilling(params);
+        return SyncBilling.doBilling(billingService, params);
     }
 
     /** Run parameters of {@code world} for {@code period}, dated {@link #REFERENCE_DATE}. */

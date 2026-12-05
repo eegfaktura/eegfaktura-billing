@@ -69,15 +69,22 @@ class BillingConfigCrudWebTests extends BillingConfigWebSlice {
 
     /**
      * F8: the body names the own community, the stored record belongs to another one. The stored
-     * record's tenant must decide; today only the body's is compared.
+     * record's tenant decides (known-errors #19, fixed): the foreign config is not updated.
      */
-    @Disabled("known-errors #19")
     @Test
-    void updateOfAForeignStoredConfigIsForbidden() throws Exception {
+    void updateOfAForeignStoredConfigDoesNotUpdate() throws Exception {
+        when(billingConfigService.get(ID)).thenReturn(config(FOREIGN));
+        mvc.perform(endpoint(PUT, CONFIGS + "/{id}").request(OWN, OWN, TestTokens.admin()));
+        verify(billingConfigService, never()).update(any(), any());
+    }
+
+    /** The refusal ends as an AccessDeniedException (500) instead of 403 (known-errors #20). */
+    @Test
+    @Disabled("known-errors #20")
+    void updateOfAForeignStoredConfigIsAnswered403() throws Exception {
         when(billingConfigService.get(ID)).thenReturn(config(FOREIGN));
         mvc.perform(endpoint(PUT, CONFIGS + "/{id}").request(OWN, OWN, TestTokens.admin()))
                 .andExpect(status().isForbidden());
-        verify(billingConfigService, never()).update(any(), any());
     }
 
     @Test

@@ -4,6 +4,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -34,7 +35,7 @@ public final class LegacyBaseDatabase {
             "legacy-base/10_20261130090000_billing_masterdata_eeg_legal.up.sql");
 
     public static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:15-alpine")
+            new PostgreSQLContainer<>(DockerImageName.parse(PostgresContainerHolder.IMAGE).asCompatibleSubstituteFor("postgres"))
                     .withDatabaseName("eegfaktura")
                     .withUsername("legacy")
                     .withPassword("legacy");

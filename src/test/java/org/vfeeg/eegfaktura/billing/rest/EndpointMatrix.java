@@ -125,7 +125,7 @@ public abstract class EndpointMatrix extends WebSliceTest {
     }
 
     /** Header, path, body and stored record all name a community the token does not carry. */
-    @Disabled("known-errors #1")
+    @Disabled("known-errors #20: the refusal ends as an AccessDeniedException (500), not 403")
     @ParameterizedTest
     @MethodSource("all")
     void headerTenantNotInTokenClaimIsForbidden(Endpoint e) throws Exception {

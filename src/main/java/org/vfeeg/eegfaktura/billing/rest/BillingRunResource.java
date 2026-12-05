@@ -46,11 +46,6 @@ public class BillingRunResource {
         this.billingRunActionLock = billingRunActionLock;
     }
 
-//    @GetMapping
-//    public ResponseEntity<List<BillingRunDTO>> getAllBillingRuns() {
-//        return ResponseEntity.ok(billingRunService.findAll());
-//    }
-
     @GetMapping("/{tenantId}/{clearingPeriodType}/{clearingPeriodIdentifier}")
     public ResponseEntity<List<BillingRunDTO>> getAllBillingRuns(
             @PathVariable(name = "tenantId") final String tenantId,
@@ -72,46 +67,31 @@ public class BillingRunResource {
 
     @GetMapping("/{id}")
     public ResponseEntity<BillingRunDTO> getBillingRun(@PathVariable(name = "id") final UUID id) {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
-        return ResponseEntity.ok(billingRunDTO);
+        return ResponseEntity.ok(ownedRun(id));
     }
 
     @GetMapping("/{id}/participantAmounts")
     public ResponseEntity<List<ParticipantAmount>> getParticipantAmountsByBillingRunId(
             @PathVariable(name = "id") final UUID id) {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        ownedRun(id);
         return ResponseEntity.ok(participantAmountService.getParticipantAmountsByBillingRunId(id));
     }
 
     @GetMapping("/{id}/billingDocuments")
     public ResponseEntity<List<BillingDocumentDTO>> getBillingDocumentsByBillingRunId(
             @PathVariable(name = "id") final UUID id) {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        ownedRun(id);
         return ResponseEntity.ok(billingDocumentService.findByBillingRunId(id));
     }
 
     @GetMapping("/{id}/billingDocuments/xlsx")
     public ResponseEntity<ByteArrayResource> exportBillingDocumentsXlsx(
             @PathVariable(name = "id") final UUID id) throws IOException {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        BillingRunDTO billingRunDTO = ownedRun(id);
 
-        return billingRunActionLock.export(id, () -> {
-                ByteArrayResource resource = new ByteArrayResource(
-                        billingDocumentXlsxService.createXlsx(billingRunDTO.getId()));
-
-                return ResponseEntity.ok()
-                        .contentType(MediaType.valueOf("application/octet-stream"))
-                        .contentLength(resource.contentLength())
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                ContentDisposition.attachment()
-                                        .filename("abrechnung_"+billingRunDTO.getClearingPeriodIdentifier()+"_export.xlsx")
-                                        .build().toString())
-                        .body(resource);
-        });
+        return billingRunActionLock.export(id, () -> attachment("application/octet-stream",
+                "abrechnung_" + billingRunDTO.getClearingPeriodIdentifier() + "_export.xlsx",
+                billingDocumentXlsxService.createXlsx(billingRunDTO.getId())));
 
     }
 
@@ -119,31 +99,17 @@ public class BillingRunResource {
     public ResponseEntity<ByteArrayResource> exportBillingDocumentsArchive(
             @PathVariable(name = "id") final UUID id) throws IOException {
 
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        BillingRunDTO billingRunDTO = ownedRun(id);
 
-        return billingRunActionLock.export(id, () -> {
-                List<BillingDocumentDTO> billingDocumentDTOs = billingDocumentService.findByBillingRunId(id);
-
-                ByteArrayResource resource = new ByteArrayResource(
-                        billingDocumentArchiveService.createArchive(id));
-
-                return ResponseEntity.ok()
-                        .contentType(MediaType.valueOf("application/zip"))
-                        .contentLength(resource.contentLength())
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                ContentDisposition.attachment()
-                                        .filename("abrechnung_"+billingRunDTO.getClearingPeriodIdentifier()+"_export.zip")
-                                        .build().toString())
-                        .body(resource);
-        });
+        return billingRunActionLock.export(id, () -> attachment("application/zip",
+                "abrechnung_" + billingRunDTO.getClearingPeriodIdentifier() + "_export.zip",
+                billingDocumentArchiveService.createArchive(id)));
     }
 
     @GetMapping("/{id}/billingDocuments/sendmail")
     public ResponseEntity<String> sendAllBillingDocuments(
             @PathVariable(name = "id") final UUID id) throws IOException {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        ownedRun(id);
 
         // eigene Verbindung fuer die Sperre: der Mailversand schreibt seinen Status schrittweise (kein Gesamt-Rollback)
         return billingRunActionLock.mailRun(id, () -> {
@@ -157,26 +123,10 @@ public class BillingRunResource {
 
     }
 
-//    @PostMapping
-//    @ApiResponse(responseCode = "201")
-//    public ResponseEntity<UUID> createBillingRun(
-//            @RequestBody @Valid final BillingRunDTO billingRunDTO) {
-//        final UUID createdId = billingRunService.create(billingRunDTO);
-//        return new ResponseEntity<>(createdId, HttpStatus.CREATED);
-//    }
-//
-//    @PutMapping("/{id}")
-//    public ResponseEntity<Void> updateBillingRun(@PathVariable(name = "id") final UUID id,
-//            @RequestBody @Valid final BillingRunDTO billingRunDTO) {
-//        billingRunService.update(id, billingRunDTO);
-//        return ResponseEntity.ok().build();
-//    }
-
     @DeleteMapping("/{id}")
     @ApiResponse(responseCode = "204")
     public ResponseEntity<Void> deleteBillingRun(@PathVariable(name = "id") final UUID id) throws IOException {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        ownedRun(id);
 
         billingRunActionLock.delete(id, () -> {
                 billingRunService.delete(id);
@@ -184,6 +134,24 @@ public class BillingRunResource {
         });
         return ResponseEntity.noContent().build();
 
+    }
+
+    /** The run of the id, after the bearer's tenant was checked against the run's tenant. */
+    private BillingRunDTO ownedRun(final UUID id) {
+        BillingRunDTO billingRunDTO = billingRunService.get(id);
+        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        return billingRunDTO;
+    }
+
+    private static ResponseEntity<ByteArrayResource> attachment(final String contentType, final String filename,
+                                                                final byte[] content) {
+        ByteArrayResource resource = new ByteArrayResource(content);
+        return ResponseEntity.ok()
+                .contentType(MediaType.valueOf(contentType))
+                .contentLength(resource.contentLength())
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(filename).build().toString())
+                .body(resource);
     }
 
 }

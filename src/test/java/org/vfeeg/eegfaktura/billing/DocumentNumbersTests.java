@@ -3,17 +3,12 @@ package org.vfeeg.eegfaktura.billing;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentNumber;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentItemRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentNumberGenerator;
 import org.vfeeg.eegfaktura.billing.repos.BillingMasterdataRepository;
 import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
+import org.vfeeg.eegfaktura.billing.support.PostgresIntegrationTest;
 import org.vfeeg.eegfaktura.billing.service.BillingConfigService;
 import org.vfeeg.eegfaktura.billing.service.BillingDocumentService;
 import org.vfeeg.eegfaktura.billing.service.BillingRunService;
@@ -22,10 +17,8 @@ import org.vfeeg.eegfaktura.billing.service.BillingService;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
-@SpringBootTest
-@Testcontainers
 @Transactional
-class DocumentNumbersTests {
+class DocumentNumbersTests extends PostgresIntegrationTest {
 
     @Autowired
     BillingConfigService billingConfigService;
@@ -53,12 +46,6 @@ class DocumentNumbersTests {
 
     @Autowired
     BillingDocumentItemRepository billingDocumentItemRepository;
-
-    @Container
-    public static PostgreSQLContainer postgreSQLContainer = new PostgreSQLContainer("postgres:15-alpine")
-            .withUsername("sa")
-            .withPassword("sa")
-            .withReuse(true);
 
     @Test
     void testBillingDocumentNumberGenerator_BeginWithZero() {
@@ -113,13 +100,6 @@ class DocumentNumbersTests {
                     "XYZ", 2022, "T", 42L, 5);
             assertThat(billingDocumentNumber.getDocumentNumber(), is("T2022000" + i));
         }
-    }
-
-    @DynamicPropertySource
-    static void postgresqlProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgreSQLContainer::getJdbcUrl);
-        registry.add("spring.datasource.password", postgreSQLContainer::getPassword);
-        registry.add("spring.datasource.username", postgreSQLContainer::getUsername);
     }
 
 }

@@ -8,8 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
-import org.vfeeg.eegfaktura.billing.domain.BillingDocumentNumber;
-import org.vfeeg.eegfaktura.billing.domain.BillingDocumentType;
 
 
 public interface BillingDocumentRepository extends JpaRepository<BillingDocument, UUID> {

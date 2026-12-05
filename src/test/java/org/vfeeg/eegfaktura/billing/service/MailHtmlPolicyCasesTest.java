@@ -38,7 +38,7 @@ class MailHtmlPolicyCasesTest {
         String ownImageId = root.path("context").path("ownImageId").asText();
 
         MailHtmlPolicy policy = new MailHtmlPolicy();
-        MailTemplateService service = new MailTemplateService(new MailTemplateCatalog(policy), policy,
+        MailTemplateService service = MailTemplateServices.create(new MailTemplateCatalog(policy), policy,
                 new MailTemplateRenderer(policy), mock(BillingMailTemplateRepository.class),
                 mock(BillingMailTemplateFileRepository.class), mock(FileDataRepository.class),
                 mock(BillingMasterdataRepository.class), mock(BillingConfigRepository.class),
