@@ -200,7 +200,7 @@ public class BillingPdfService {
 
             String header = blockHeader(meteringPointId,
                     meteringPoints != null ? meteringPoints.get(meteringPointId) : null, discountPercent);
-            rows.add(labelOnlyRow("<b>" + escapeStyled(header.toString()) + "</b>", "H"));
+            rows.add(labelOnlyRow("<b>" + escapeStyled(header) + "</b>", "H"));
 
             BigDecimal netSum = BigDecimal.ZERO;
             BigDecimal vatSum = BigDecimal.ZERO;
@@ -299,7 +299,7 @@ public class BillingPdfService {
     }
 
     private static boolean isMeteringPointFeeItem(BillingDocumentItem item) {
-        return item.getText() != null && item.getText().startsWith(BillingService.ZAEHLPUNKTGEBUEHR_TEXT);
+        return BillingService.itemKind(item) == BillingDocumentItemType.METERING_POINT_FEE;
     }
 
     private static HashMap<String, String> labelOnlyRow(String styledText, String rowType) {

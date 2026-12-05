@@ -11,7 +11,6 @@ import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +24,15 @@ public interface BillingRunRepository extends JpaRepository<BillingRun, UUID> {
                                                                                                 BillingRunStatus runStatus);
 
     List<BillingRun> findByTenantIdIgnoreCaseAndRunStatus(String tenantId, BillingRunStatus runStatus);
+
+    /**
+     * The final runs that count (DONE with documents) of the community, tenant compared case-insensitively: the
+     * overlap check of a final run and the settlement state read the same runs.
+     */
+    @Query("select b from BillingRun b where upper(b.tenantId) = upper(:tenantId)"
+            + " and b.runStatus = org.vfeeg.eegfaktura.billing.domain.BillingRunStatus.DONE"
+            + " and exists (select d.id from BillingDocument d where d.billingRun = b)")
+    List<BillingRun> findFinalRunsWithDocuments(@Param("tenantId") String tenantId);
 
     List<BillingRun> findByTenantIdAndClearingPeriodTypeAndClearingPeriodIdentifier(String tenantId,
                                                                                     String clearingPeriodType,
@@ -57,17 +65,17 @@ public interface BillingRunRepository extends JpaRepository<BillingRun, UUID> {
     List<BillingRun> findByRunStatus(BillingRunStatus runStatus);
 
     /**
-     * Sets the runs among {@code ids} that are still RUNNING and were claimed before {@code startedAt} (or have no
-     * claim time) to FAILED: their calculation died with an earlier process (tracking billing 261105-mm1,
-     * eegfaktura-dev#54 #11). FAILED can be claimed again, so the run can be restarted.
+     * Sets the run to FAILED if it is still RUNNING and was claimed before {@code startedAt} (or has no claim time):
+     * its calculation died with an earlier process (tracking billing 261105-mm1, eegfaktura-dev#54 #11). FAILED can
+     * be claimed again, so the run can be restarted.
      */
     @Modifying
     @Transactional
     @Query("update BillingRun b set b.runStatus = org.vfeeg.eegfaktura.billing.domain.BillingRunStatus.FAILED, "
             + "b.runStatusDateTime = :now, b.errorSummary = :errorSummary "
-            + "where b.id in :ids and b.runStatus = org.vfeeg.eegfaktura.billing.domain.BillingRunStatus.RUNNING "
+            + "where b.id = :id and b.runStatus = org.vfeeg.eegfaktura.billing.domain.BillingRunStatus.RUNNING "
             + "and (b.runStatusDateTime is null or b.runStatusDateTime < :startedAt)")
-    int failRunning(@Param("ids") Collection<UUID> ids, @Param("startedAt") LocalDateTime startedAt,
+    int failRunning(@Param("id") UUID id, @Param("startedAt") LocalDateTime startedAt,
                     @Param("errorSummary") String errorSummary, @Param("now") LocalDateTime now);
 
     /** The run with its row locked until the transaction ends: its status cannot change under a deletion. */

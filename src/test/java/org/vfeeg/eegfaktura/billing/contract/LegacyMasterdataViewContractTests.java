@@ -59,28 +59,26 @@ class LegacyMasterdataViewContractTests {
     }
 
     @Test
-    void theRealViewIsBuiltWithItsEightyOneColumns() {
-        // 64 plus the 11 ZVT columns (backend migration 2026-07-11) plus 3 joining-fee columns (2026-10-27)
-        // plus eeg_area (platform#229) plus tariff_joining_fee_text (platform#260) plus eeg_legal (platform#263)
-        assertThat(view.keySet(), hasSize(81));
+    void newColumnsAreAppendedLast() {
         assertThat(view.get("tariff_joining_fee"), is("numeric"));
         assertThat(view.get("tariff_joining_fee_use_vat"), is("boolean"));
         assertThat(view.get("tariff_joining_fee_vat_in_percent"), is("numeric"));
         // appended last, so an older billing (m.*) is not affected
-        assertThat(List.copyOf(view.keySet()).get(78), is("eeg_area"));
+        List<String> columns = List.copyOf(view.keySet());
+        assertThat(columns.subList(columns.size() - 3, columns.size()),
+                contains("eeg_area", "tariff_joining_fee_text", "eeg_legal"));
         assertThat(view.get("eeg_area"), is("text"));
-        assertThat(List.copyOf(view.keySet()).get(79), is("tariff_joining_fee_text"));
         assertThat(view.get("tariff_joining_fee_text"), is("text"));
-        assertThat(List.copyOf(view.keySet()).get(80), is("eeg_legal"));
         assertThat(view.get("eeg_legal"), is("text"));
     }
 
+    /** Every view column is mapped by the entity, except these; the entity maps nothing else. */
     @Test
     void everyEntityColumnExistsInTheViewWithAReadableType() {
-        // 62 plus the 11 ZVT columns (billing 1.0.8) plus the 3 joining-fee columns plus eeg_area plus the
-        // joining fee text plus eeg_legal
-        assertThat(MasterdataColumns.entityColumns().keySet(), hasSize(79));
         assertThat(MasterdataColumns.problems(MasterdataColumns.entityColumns(), view), is(empty()));
+        Set<String> unmapped = new TreeSet<>(view.keySet());
+        unmapped.removeAll(MasterdataColumns.entityColumns().keySet());
+        assertThat(unmapped, contains("eec_website", "tariff_participant_version"));
     }
 
     /** The meter type is an ordinal enum: the view must deliver 0 for a producer and 1 for a consumer. */

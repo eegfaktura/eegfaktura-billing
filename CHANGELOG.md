@@ -8,6 +8,29 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Changed
+- **Code-quality review December 2026** (CQ 261205-mm1-1, -3 to -13; tracking billing 261205-mm1): one classifier for
+  the kind of a document item (`BillingService.itemKind`) used by the PDF, the export and the participant amounts, with
+  a test that pins the outputs of every item variant with and without item type; one query for the final runs that
+  count (overlap check and settlement state); the recovery at start lets the update decide which RUNNING run it sets
+  to FAILED; small clean-ups in code, tests and the provenance notes of the copied files. **Log:** the WARN line of a
+  refused final run of a P2P/EVA community now carries `event.action=billing_run.refused` (was `billing.run.refused`,
+  since 1.10.0), the same spelling as `billing_run.recovered`; a log filter or dashboard on the old value needs the new
+  one. The recovery no longer writes the summary line „x of y billing runs … set to FAILED“ when a run changed between
+  the read and the update; such a run is neither set nor named. Documents, exports, mails, REST answers and the
+  database schema are unchanged (apart from the next entry).
+- **`mailTemplateFallback` of a run comes from a column instead of a text search** (CQ 261205-mm1-2, platform#280):
+  new column `billing_run.mail_template_fallback` (boolean, not null, default false, Flyway `V1_22`), written at the
+  end of every mail run (true when the default text was sent because the EEG's own text could not be used, false
+  otherwise). The migration sets it to true for existing runs whose stored send protocol holds the note „HINWEIS: Die
+  angepasste E-Mail-Vorlage konnte nicht verwendet werden …“, so they keep their flag. The JSON field
+  `mailTemplateFallback` of `BillingRunDTO` keeps its name and meaning (true only for a sent run, `SENT`); the note
+  stays in the protocol. **Rollback:** an older image ignores the column (its inserts get the default) and never
+  writes it, so a run re-sent on the older image keeps the value of its last send under this version. After rolling
+  forward such a run can lose the hint (the older image fell back, the column says false) or show a stale one (a
+  FAILED run that had fallen back was re-sent successfully with the EEG's own text, the column still says true). The
+  column can stay.
+
 ## [1.15.1] – 2026-12-03
 
 ### Security

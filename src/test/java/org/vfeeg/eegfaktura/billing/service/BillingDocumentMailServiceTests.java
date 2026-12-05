@@ -22,6 +22,7 @@ import org.vfeeg.eegfaktura.billing.repos.BillingDocumentFileRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
 import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
+import org.vfeeg.eegfaktura.billing.support.LogCapture;
 import org.vfeeg.eegfaktura.billing.util.AppProperties;
 
 import java.util.ArrayList;
@@ -182,18 +183,7 @@ class BillingDocumentMailServiceTests {
 
     /** Lines of BillingDocumentMailService's logger while sending the run. */
     private List<ch.qos.logback.classic.spi.ILoggingEvent> sendAndCaptureLog() {
-        ch.qos.logback.classic.Logger logger =
-                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(BillingDocumentMailService.class);
-        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
-                new ch.qos.logback.core.read.ListAppender<>();
-        appender.start();
-        logger.addAppender(appender);
-        try {
-            service.sendAllBillingDocuments(RUN_ID);
-        } finally {
-            logger.detachAppender(appender);
-        }
-        return appender.list;
+        return LogCapture.during(BillingDocumentMailService.class, () -> service.sendAllBillingDocuments(RUN_ID));
     }
 
     private static ch.qos.logback.classic.spi.ILoggingEvent failureLine(
@@ -282,7 +272,7 @@ class BillingDocumentMailServiceTests {
 
         RuntimeException error = assertThrows(RuntimeException.class, () -> service.sendAllBillingDocuments(RUN_ID));
 
-        assertThat(error.getMessage(), containsString("Nur eine endgueltige Abrechnung wird versendet, Status = " + status));
+        assertThat(error.getMessage(), containsString(BillingDocumentMailService.ONLY_FINAL_RUN_TEXT + status));
         verify(billingRunRepository, never()).claimMailRun(any(), any());
         verifyNoInteractions(emailService, billingDocumentRepository);
     }

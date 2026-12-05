@@ -1,6 +1,5 @@
 package org.vfeeg.eegfaktura.billing.service;
 
-import org.apache.commons.lang3.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -82,16 +81,15 @@ public class BillingRunService {
      */
     public SettlementState findSettlementState(final String tenantId) {
         final SettlementState state = new SettlementState();
-        state.setFinalPeriods(periods(tenantId, BillingRunStatus.DONE, true));
-        state.setRunningPeriods(periods(tenantId, BillingRunStatus.RUNNING, false));
+        state.setFinalPeriods(periods(billingRunRepository.findFinalRunsWithDocuments(tenantId)));
+        state.setRunningPeriods(periods(
+                billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(tenantId, BillingRunStatus.RUNNING)));
         return state;
     }
 
-    private List<String> periods(final String tenantId, final BillingRunStatus status,
-                                 final boolean withDocumentsOnly) {
-        return billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(tenantId, status).stream()
+    private static List<String> periods(final List<BillingRun> runs) {
+        return runs.stream()
                 .filter(run -> run.getClearingPeriodIdentifier() != null)
-                .filter(run -> !withDocumentsOnly || billingDocumentRepository.existsByBillingRunId(run.getId()))
                 .map(BillingRun::getClearingPeriodIdentifier)
                 .distinct()
                 .sorted()
@@ -165,9 +163,9 @@ public class BillingRunService {
         billingRunDTO.setSepaStatusDateTime(billingRun.getSepaStatusDateTime());
         billingRunDTO.setNumberOfInvoices(billingRun.getNumberOfInvoices());
         billingRunDTO.setNumberOfCreditNotes(billingRun.getNumberOfCreditNotes());
-        // only a sent run: the note is written before the first mail, a FAILED or running send has it too
+        // only a sent run: while a FAILED run is re-sent, the column still holds the last send's value
         billingRunDTO.setMailTemplateFallback(BillingDocumentMailService.STATUS_SENT.equals(billingRun.getMailStatus())
-                && StringUtils.contains(billingRun.getSendMailProtocol(), BillingDocumentMailService.TEMPLATE_FALLBACK_NOTE));
+                && billingRun.isMailTemplateFallback());
         return billingRunDTO;
     }
 
@@ -180,6 +178,7 @@ public class BillingRunService {
         billingRun.setMailStatus(billingRunDTO.getMailStatus());
         billingRun.setMailStatusDateTime(billingRunDTO.getMailStatusDateTime());
         billingRun.setSendMailProtocol(billingRunDTO.getSendMailProtocol());
+        // mailTemplateFallback is written only by the mail run, never taken from the DTO
         billingRun.setSepaStatus(billingRunDTO.getSepaStatus());
         billingRun.setSepaStatusDateTime(billingRunDTO.getSepaStatusDateTime());
         billingRun.setNumberOfInvoices(billingRunDTO.getNumberOfInvoices());

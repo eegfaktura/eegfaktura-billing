@@ -103,7 +103,7 @@ class ZvtBillingTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void zvtRunCreatesOnePositionPerBucket() {
         DoBillingResults results = billingService.doBilling(params("Abr_YQ-2024-1",
                 zvtAllocation(new BigDecimal("100"), new BigDecimal("50"), new BigDecimal("30"))));
@@ -139,7 +139,7 @@ class ZvtBillingTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void zvtLeereBucketsEntfallen() {
         DoBillingResults results = billingService.doBilling(params("Abr_YQ-2024-2",
                 zvtAllocation(new BigDecimal("100"), new BigDecimal("0"), new BigDecimal("30"))));
@@ -154,7 +154,7 @@ class ZvtBillingTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void zvtOhneBucketsBrichtAb() {
         Allocation allocation = zvtAllocation(new BigDecimal("100"), new BigDecimal("50"), new BigDecimal("30"));
         allocation.setBuckets(null);
@@ -165,7 +165,7 @@ class ZvtBillingTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void zvtMitAbweichendemFensterBrichtAb() {
         Allocation allocation = zvtAllocation(new BigDecimal("100"), new BigDecimal("50"), new BigDecimal("30"));
         allocation.setTimeWindows(new AllocationTimeWindow[]{
@@ -177,7 +177,7 @@ class ZvtBillingTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void bucketsBeiEinfachTarifBrechenAb() {
         Allocation allocation = new Allocation();
         allocation.setParticipantId(SIMPLE_PARTICIPANT);
@@ -191,7 +191,7 @@ class ZvtBillingTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void gemischterLaufRechnetEinfachTarifWieBisher() {
         Allocation simple = new Allocation();
         simple.setParticipantId(SIMPLE_PARTICIPANT);

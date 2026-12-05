@@ -75,33 +75,26 @@ create table if not exists base.billing_masterdata
     tariff_time2_name                     varchar,
     tariff_time2_from                     varchar,
     tariff_time2_to                       varchar,
-    tariff_time2_cent_per_kwh             numeric,
-    -- joining fee (backend 20261028130000): the view's fallback is 0/false like tariff_participant_fee_*
-    tariff_joining_fee                    numeric default 0,
-    tariff_joining_fee_use_vat            boolean default false,
-    tariff_joining_fee_vat_in_percent     numeric default 0,
-    -- community type (base.eeg.area, platform#229), last column of the view
-    eeg_area                              text default 'LOCAL',
-    -- text of the joining fee on the invoice (backend 20261116090000, platform#260), last column of the view
-    tariff_joining_fee_text               text default 'Beitrittsgebühr',
-    -- legal form of the community (base.eeg.legal, platform#263), last column of the view
-    eeg_legal                             text default 'verein'
+    tariff_time2_cent_per_kwh             numeric
 );
 
--- joining fee (backend 20261028130000); also for a reused container whose table predates the columns
+-- Later columns only here, appended in the order of the view (one place per column); also for a reused container
+-- whose table predates them.
+
+-- joining fee (backend 20261028130000): the view's fallback is 0/false like tariff_participant_fee_*
 alter table base.billing_masterdata
     add column if not exists tariff_joining_fee                numeric default 0,
     add column if not exists tariff_joining_fee_use_vat        boolean default false,
     add column if not exists tariff_joining_fee_vat_in_percent numeric default 0;
 
--- community type (platform#229); also for a reused container whose table predates the column
+-- community type (base.eeg.area, platform#229)
 alter table base.billing_masterdata
     add column if not exists eeg_area text default 'LOCAL';
 
--- joining fee text (platform#260); also for a reused container whose table predates the column
+-- text of the joining fee on the invoice (backend 20261116090000, platform#260)
 alter table base.billing_masterdata
     add column if not exists tariff_joining_fee_text text default 'Beitrittsgebühr';
 
--- legal form (platform#263); also for a reused container whose table predates the column
+-- legal form of the community (base.eeg.legal, platform#263)
 alter table base.billing_masterdata
     add column if not exists eeg_legal text default 'verein';

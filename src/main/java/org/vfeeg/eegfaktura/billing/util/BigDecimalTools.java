@@ -20,8 +20,7 @@ public class BigDecimalTools {
         return bigDecimal==null || bigDecimal.signum()==0;
     }
     public static String makeGermanString(BigDecimal bigDecimal) {
-        if (bigDecimal==null) return "";
-        return germanFormat().format(bigDecimal);
+        return makeGermanString(bigDecimal, null);
     }
 
     public static String makeGermanString(BigDecimal bigDecimal, String unit) {

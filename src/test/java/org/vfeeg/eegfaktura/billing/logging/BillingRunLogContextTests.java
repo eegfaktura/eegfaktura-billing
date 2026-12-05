@@ -1,13 +1,11 @@
 package org.vfeeg.eegfaktura.billing.logging;
 
-import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.Mockito;
-import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -15,6 +13,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.vfeeg.eegfaktura.billing.config.AsyncConfig;
 import org.vfeeg.eegfaktura.billing.service.BillingRunLauncher;
 import org.vfeeg.eegfaktura.billing.service.BillingService;
+import org.vfeeg.eegfaktura.billing.support.LogCapture;
 
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -42,20 +41,17 @@ class BillingRunLogContextTests {
     @MockitoBean
     BillingService billingService;
 
-    private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
-    private final Logger logger = (Logger) LoggerFactory.getLogger(BillingRunLauncher.class);
+    @RegisterExtension
+    final LogCapture log = new LogCapture(BillingRunLauncher.class);
 
     @BeforeEach
     void attach() {
-        appender.start();
-        logger.addAppender(appender);
         MDC.put(LogFields.REQUEST_ID, "req-9");
         MDC.put(LogFields.TENANT_ID, "RC100001");
     }
 
     @AfterEach
     void detach() {
-        logger.detachAppender(appender);
         MDC.clear();
     }
 
@@ -72,7 +68,7 @@ class BillingRunLogContextTests {
         requestEnded.countDown();
 
         verify(billingService, timeout(5000)).markBillingRunFailed(eq(RUN), any());
-        ILoggingEvent line = appender.list.get(0);
+        ILoggingEvent line = log.lines().get(0);
         assertNotEquals(Thread.currentThread().getName(), line.getThreadName());
         assertTrue(line.getThreadName().startsWith("billing-run-"), line.getThreadName());
         assertEquals("req-9", line.getMDCPropertyMap().get(LogFields.REQUEST_ID));

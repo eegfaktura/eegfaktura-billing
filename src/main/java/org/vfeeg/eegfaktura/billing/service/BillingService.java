@@ -43,7 +43,7 @@ public class BillingService {
             + " nur ein Jahr, Halbjahr, Quartal oder Monat.";
     static final String NO_MATCHING_ALLOCATIONS_TEXT = "Keine der übergebenen Energiemengen passt zu einem"
             + " Mitglied/Zählpunkt der Stammdaten – es wurde kein Beleg erstellt.";
-    static final String PREVIEW_ONLY_FOR_AREA_TEXT = "Für Peer-to-Peer und Eigenversorgung erstellt eegfaktura nur"
+    public static final String PREVIEW_ONLY_FOR_AREA_TEXT = "Für Peer-to-Peer und Eigenversorgung erstellt eegfaktura nur"
             + " eine Vorschau, keine endgültige Abrechnung.";
     // Gemeinschaftstypen mit Vorschau, aber ohne endgueltigen Lauf (base.eeg.area; platform#229, seit platform#255)
     static final Set<String> AREAS_PREVIEW_ONLY = Set.of("P2P", "EVA");
@@ -101,7 +101,7 @@ public class BillingService {
             Optional<String> previewOnlyArea = billingMasterdataRepository.findFirstByTenantIdIgnoreCaseAndEegAreaIn(
                     doBillingParams.getTenantId(), AREAS_PREVIEW_ONLY).map(BillingMasterdata::getEegArea);
             if (previewOnlyArea.isPresent()) {
-                log.atWarn().addKeyValue(LogFields.EVENT_ACTION, "billing.run.refused")
+                log.atWarn().addKeyValue(LogFields.EVENT_ACTION, "billing_run.refused")
                         .log("Final billing run refused: community type {} gets a preview only", previewOnlyArea.get());
                 throw new IllegalArgumentException(PREVIEW_ONLY_FOR_AREA_TEXT);
             }
@@ -183,11 +183,8 @@ public class BillingService {
         if (months.isEmpty()) {
             throw new IllegalArgumentException(UNKNOWN_PERIOD_TEXT);
         }
-        for (BillingRun run : billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(
-                doBillingParams.getTenantId(), BillingRunStatus.DONE)) {
-            boolean overlaps = ClearingPeriodMonths.of(run.getClearingPeriodIdentifier())
-                    .filter(months.get()::overlaps).isPresent();
-            if (overlaps && billingDocumentRepository.existsByBillingRunId(run.getId())) {
+        for (BillingRun run : billingRunRepository.findFinalRunsWithDocuments(doBillingParams.getTenantId())) {
+            if (ClearingPeriodMonths.of(run.getClearingPeriodIdentifier()).filter(months.get()::overlaps).isPresent()) {
                 throw new BillingPeriodOverlapException(String.format("Für den Zeitraum %s ist schon eine"
                                 + " Abrechnung abgeschlossen. Ein weiterer Lauf würde dieselbe Energie doppelt abrechnen.",
                         ClearingPeriodIdentifierTool.asText(run.getClearingPeriodIdentifier())));
@@ -922,15 +919,34 @@ public class BillingService {
     }
 
     /**
-     * An energy item (kWh), by its item type. Items without one (written before V1_18 or by an older image)
-     * by the rule used until then: a metering point type and not a metering point fee by its text.
+     * The kind of an item, for every output (PDF, export, participant amounts): its item type; for items without
+     * one (written before V1_18 or by an older image) a metering point fee by its text, an energy item by its
+     * metering point, else the participant fee. The text decides before the type except for the joining fee, whose
+     * text the community chooses (platform#260): a participant fee named „Zählpunktgebühr…“ counts as metering
+     * point fee, as before (decision pending, CQ 261205-mm1-1). The joining-fee history keeps the same rule in SQL
+     * ({@code BillingDocumentRepository.findEnergyBilledParticipants}).
+     */
+    public static BillingDocumentItemType itemKind(BillingDocumentItem item) {
+        if (item.getItemType() == BillingDocumentItemType.JOINING_FEE) {
+            return BillingDocumentItemType.JOINING_FEE;
+        }
+        if (item.getText() != null && item.getText().startsWith(ZAEHLPUNKTGEBUEHR_TEXT)) {
+            return BillingDocumentItemType.METERING_POINT_FEE;
+        }
+        if (item.getItemType() != null) {
+            return item.getItemType();
+        }
+        return item.getMeteringPointId() != null ? BillingDocumentItemType.ENERGY
+                : BillingDocumentItemType.PARTICIPANT_FEE;
+    }
+
+    /**
+     * An energy item with a kWh amount (PDF, export). An item without item type also needs a metering point type
+     * (the rule used until V1_18).
      */
     public static boolean isEnergyItem(BillingDocumentItem item) {
-        if (item.getItemType() != null) {
-            return item.getItemType() == BillingDocumentItemType.ENERGY;
-        }
-        return item.getMeteringPointType() != null
-                && (item.getText() == null || !item.getText().startsWith(ZAEHLPUNKTGEBUEHR_TEXT));
+        return itemKind(item) == BillingDocumentItemType.ENERGY
+                && (item.getItemType() != null || item.getMeteringPointType() != null);
     }
 
     /**
@@ -970,8 +986,7 @@ public class BillingService {
 
         if (BigDecimalTools.isNullOrZero(grossValue)) return; // Keine Nullposition!
 
-        // Gruppierungsschluessel fuer die ZP-Bloecke im PDF; ParticipantAmountService
-        // nimmt Gebuehren-Items weiterhin per Text-Prefix aus den Energie-Betraegen aus.
+        // Gruppierungsschluessel fuer die ZP-Bloecke im PDF; die Positionsart sagt itemKind.
         // Der ZP-Typ fuellt die Export-Spalte "Pos. Zählpunkttyp"; kWh-Ausgaben fragen isEnergyItem.
         newBillingDocumentItem.setItemType(BillingDocumentItemType.METERING_POINT_FEE);
         newBillingDocumentItem.setMeteringPointId(billingMasterdata.getMeteringPointId());
