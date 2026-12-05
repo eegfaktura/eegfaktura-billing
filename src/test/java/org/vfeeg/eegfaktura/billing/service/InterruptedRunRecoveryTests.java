@@ -98,14 +98,9 @@ class InterruptedRunRecoveryTests extends BillingScenarioBase {
     void aRunClaimedInTheFutureIsKeptWithAWarning() {
         UUID future = save("Abr_YM-2024-9", BillingRunStatus.RUNNING, LocalDateTime.now().plusDays(1), null);
 
-        try {
-            recovery.failRunsClaimedBefore(STARTED_AT);
-            assertThat(billingRunRepository.findById(future).orElseThrow().getRunStatus(),
-                    is(BillingRunStatus.RUNNING));
-        } finally {
-            // a RUNNING row in the future would stay RUNNING for every later recovery of the shared database
-            billingRunRepository.deleteById(future);
-        }
+        recovery.failRunsClaimedBefore(STARTED_AT);
+
+        assertThat(billingRunRepository.findById(future).orElseThrow().getRunStatus(), is(BillingRunStatus.RUNNING));
         assertThat(own(), hasSize(1));
         assertThat(own().get(0).getLevel(), is(Level.WARN));
         assertThat(own().get(0).getFormattedMessage(), containsString(future.toString()));
