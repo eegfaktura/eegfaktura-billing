@@ -3,14 +3,8 @@ package org.vfeeg.eegfaktura.billing;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentItem;
 import org.vfeeg.eegfaktura.billing.model.Allocation;
 import org.vfeeg.eegfaktura.billing.model.AllocationBucket;
@@ -18,6 +12,7 @@ import org.vfeeg.eegfaktura.billing.model.AllocationTimeWindow;
 import org.vfeeg.eegfaktura.billing.model.DoBillingParams;
 import org.vfeeg.eegfaktura.billing.model.DoBillingResults;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentItemRepository;
+import org.vfeeg.eegfaktura.billing.support.PostgresIntegrationTest;
 import org.vfeeg.eegfaktura.billing.service.BillingService;
 
 import java.math.BigDecimal;
@@ -34,30 +29,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * Zaehlpunkt aus den Fenster-Teilsummen, fail-loud Kontrakt-Guards,
  * Einfach-Tarif-Regression im gemischten Lauf.
  */
-@SpringBootTest
-@Testcontainers
 @Transactional
 @SqlConfig(encoding = "UTF-8")
-class ZvtBillingTests {
+class ZvtBillingTests extends PostgresIntegrationTest {
 
     static final String TENANT = "TE100100";
     static final String ZVT_PARTICIPANT = "11111111-2222-3333-4444-555555555555";
     static final String ZVT_ZP = "C0000000000000000000005555";
     static final String SIMPLE_PARTICIPANT = "8126ab63-3f5d-42a4-b6f5-8df17aa68158";
     static final String SIMPLE_ZP = "C0000000000000000000001234";
-
-    @Container
-    public static PostgreSQLContainer postgreSQLContainer = new PostgreSQLContainer("postgres:15-alpine")
-            .withUsername("sa")
-            .withPassword("sa")
-            .withReuse(true);
-
-    @DynamicPropertySource
-    static void postgresqlProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgreSQLContainer::getJdbcUrl);
-        registry.add("spring.datasource.password", postgreSQLContainer::getPassword);
-        registry.add("spring.datasource.username", postgreSQLContainer::getUsername);
-    }
 
     @Autowired
     BillingService billingService;

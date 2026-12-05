@@ -6,22 +6,17 @@ import org.opentest4j.AssertionFailedError;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.util.MimeTypeUtils;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.vfeeg.eegfaktura.billing.domain.*;
 import org.vfeeg.eegfaktura.billing.model.*;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentItemRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentNumberGenerator;
 import org.vfeeg.eegfaktura.billing.repos.BillingMasterdataRepository;
 import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
+import org.vfeeg.eegfaktura.billing.support.PostgresIntegrationTest;
 import org.vfeeg.eegfaktura.billing.service.*;
 import org.vfeeg.eegfaktura.billing.support.DocumentReaders;
 import org.vfeeg.eegfaktura.billing.util.BigDecimalTools;
@@ -36,11 +31,9 @@ import java.util.*;
 import static org.hamcrest.MatcherAssert.*;
 import static org.hamcrest.Matchers.*;
 
-@SpringBootTest
-@Testcontainers
 @Transactional
 @SqlConfig(encoding = "UTF-8")
-class BillingIntegrationTests {
+class BillingIntegrationTests extends PostgresIntegrationTest {
 
     public final static String[][] TEST_ALLOCATIONS = new String[][] {
         {"8126ab63-3f5d-42a4-b6f5-8df17aa68158", "C0000000000000000000001234", "120.3489"},
@@ -79,12 +72,6 @@ class BillingIntegrationTests {
 
     @Autowired
     BillingDocumentXlsxService billingDocumentXlsxService;
-
-    @Container
-    public static PostgreSQLContainer postgreSQLContainer = new PostgreSQLContainer("postgres:15-alpine")
-            .withUsername("sa")
-            .withPassword("sa")
-            .withReuse(true);
 
     UUID createBillingConfig(boolean createCreditNotesForAllProducers) {
 
@@ -635,13 +622,6 @@ class BillingIntegrationTests {
     }
 
     // The archive is tested in scenario.BillingScenarioOutputTests.archiveHoldsOnePdfPerDocumentOfTheRun.
-
-    @DynamicPropertySource
-    static void postgresqlProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgreSQLContainer::getJdbcUrl);
-        registry.add("spring.datasource.password", postgreSQLContainer::getPassword);
-        registry.add("spring.datasource.username", postgreSQLContainer::getUsername);
-    }
 
     void storeDocuments(@NotNull String prefix) {
         if (StringUtils.isEmpty(testAppProperties.getStoreDocumentsPath())) return;

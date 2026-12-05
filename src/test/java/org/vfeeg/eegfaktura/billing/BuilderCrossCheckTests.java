@@ -3,10 +3,7 @@ package org.vfeeg.eegfaktura.billing;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentType;
 import org.vfeeg.eegfaktura.billing.model.BillingDocumentDTO;
 import org.vfeeg.eegfaktura.billing.model.DoBillingResults;
@@ -15,7 +12,7 @@ import org.vfeeg.eegfaktura.billing.service.BillingConfigService;
 import org.vfeeg.eegfaktura.billing.service.BillingDocumentService;
 import org.vfeeg.eegfaktura.billing.service.BillingService;
 import org.vfeeg.eegfaktura.billing.support.BillingRunFixture;
-import org.vfeeg.eegfaktura.billing.support.PostgresContainerHolder;
+import org.vfeeg.eegfaktura.billing.support.PostgresIntegrationTest;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -30,9 +27,8 @@ import static org.hamcrest.Matchers.notNullValue;
  * Cross-check of the test builders: the master data and allocations built in code must give the
  * same five documents and gross amounts as the SQL fixture in {@code BillingIntegrationTests}.
  */
-@SpringBootTest
 @Transactional
-class BuilderCrossCheckTests {
+class BuilderCrossCheckTests extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
@@ -44,11 +40,6 @@ class BuilderCrossCheckTests {
     BillingService billingService;
     @Autowired
     BillingDocumentService billingDocumentService;
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        PostgresContainerHolder.register(registry);
-    }
 
     @Test
     void builtLegacyWorldGivesTheDocumentsOfTheSqlFixture() {

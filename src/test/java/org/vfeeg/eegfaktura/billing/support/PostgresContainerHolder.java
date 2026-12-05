@@ -2,6 +2,7 @@ package org.vfeeg.eegfaktura.billing.support;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 /**
  * One PostgreSQL container for the whole test JVM.
@@ -14,8 +15,15 @@ import org.testcontainers.containers.PostgreSQLContainer;
  */
 public final class PostgresContainerHolder {
 
+    /**
+     * Version and digest fixed, as in the CI of eegfaktura-keycloak (15.19-alpine, published before 2026-10-09);
+     * the major version is that of the production database.
+     */
+    public static final String IMAGE =
+            "postgres:15.19-alpine@sha256:f7d23353e1b15400d22ebe31189f4d314b87a4c129cc400c8c2d8d4ca127bf81";
+
     public static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:15-alpine")
+            new PostgreSQLContainer<>(DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"))
                     .withUsername("sa")
                     .withPassword("sa");
 
