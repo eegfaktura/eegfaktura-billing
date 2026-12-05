@@ -406,9 +406,7 @@ public class BillingService {
                     invoiceItems,
                     StringUtils.defaultIfBlank(firstBillingMasterdata.getTariffParticipantFeeName(),
                             "Mitgliedsbeitrag"),
-                    StringUtils.isNotEmpty(documentText)
-                            ? documentText.replace("##", "\n")
-                            : documentText,
+                    lineBreaks(documentText),
                     firstBillingMasterdata.getTariffParticipantFeeName(),
                     firstBillingMasterdata.getTariffParticipantFee(),
                     firstBillingMasterdata.getTariffParticipantFeeDiscount(),
@@ -492,17 +490,10 @@ public class BillingService {
         });
 
         final String footerText = doBillingParams.getBillingConfig().getFooterText();
-        billingDocument.setFooterText(StringUtils.isNotEmpty(footerText)
-            ? footerText.replace("##", "\n") : footerText);
-
-        final String beforeItemsText = billingDocument.getBeforeItemsText();
-        billingDocument.setBeforeItemsText(StringUtils.isNotEmpty(beforeItemsText) ? beforeItemsText.replace("##", "\n"): beforeItemsText);
-
-        final String afterItemsText = billingDocument.getAfterItemsText();
-        billingDocument.setAfterItemsText(StringUtils.isNotEmpty(afterItemsText) ? afterItemsText.replace("##", "\n") : afterItemsText);
-
-        final String itemsText = billingDocument.getTermsText();
-        billingDocument.setTermsText(StringUtils.isNotEmpty(itemsText) ? itemsText.replace("##", "\n") : itemsText);
+        billingDocument.setFooterText(lineBreaks(footerText));
+        billingDocument.setBeforeItemsText(lineBreaks(billingDocument.getBeforeItemsText()));
+        billingDocument.setAfterItemsText(lineBreaks(billingDocument.getAfterItemsText()));
+        billingDocument.setTermsText(lineBreaks(billingDocument.getTermsText()));
 
         billingDocument.setIssuerName(billingMasterdata.getEecName());
         billingDocument.setIssuerAddressLine1(billingMasterdata.getEecStreet());
@@ -788,6 +779,37 @@ public class BillingService {
         public ZvtContractViolationException(String message) { super(message); }
     }
 
+    /** The text with its "##" as line breaks (the stored form of multi-line texts). */
+    private static String lineBreaks(String text) {
+        return StringUtils.isNotEmpty(text) ? text.replace("##", "\n") : text;
+    }
+
+    /** {@code percent} % of {@code value}, rounded to cents. */
+    private static BigDecimal percentOf(BigDecimal value, BigDecimal percent) {
+        return value.multiply(percent.divide(BigDecimal.valueOf(100.0))).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** The rate an item carries: 0 % when the position has no VAT, not the rate left over in the tariff. */
+    private static BigDecimal vatRate(boolean useVat, BigDecimal vatPercent) {
+        return useVat ? BigDecimalTools.makeZeroIfNull(vatPercent) : BigDecimal.ZERO;
+    }
+
+    private static BigDecimal vatAmount(boolean useVat, BigDecimal netValue, BigDecimal vatPercent) {
+        return useVat ? percentOf(netValue, vatPercent) : BigDecimal.ZERO;
+    }
+
+    /** The amounts every kind of item carries, then the item belongs to the document. */
+    private static void addItem(BillingDocument billingDocument, List<BillingDocumentItem> billingDocumentItems,
+                                BillingDocumentItem item, BigDecimal netValue, BigDecimal vatPercent,
+                                BigDecimal vatEuro, BigDecimal grossValue) {
+        item.setNetValue(netValue);
+        item.setVatPercent(vatPercent);
+        item.setVatValueInEuro(vatEuro);
+        item.setGrossValue(grossValue);
+        item.setBillingDocument(billingDocument);
+        billingDocumentItems.add(item);
+    }
+
     /**
      * Erzeugt eine Energie-Position (Einfach: genau eine je ZP; ZVT: eine je
      * Bucket). Rabatt/USt/Rundung je Position wie bisher; freie kWh nur im
@@ -809,9 +831,7 @@ public class BillingService {
         newBillingDocumentItem.setText(timeWindowLabel == null
                 ? buildItemText(billingMasterdata)
                 : buildItemText(billingMasterdata) + "\n" + timeWindowLabel);
-        final String documentText = billingMasterdata.getTariffText();
-        newBillingDocumentItem.setDocumentText(StringUtils.isNotEmpty(documentText) ?
-                documentText.replace("##", "\n"): documentText);
+        newBillingDocumentItem.setDocumentText(lineBreaks(billingMasterdata.getTariffText()));
         newBillingDocumentItem.setTariffName(billingMasterdata.getTariffName());
         newBillingDocumentItem.setTariffId(billingMasterdata.getTariffId());
         newBillingDocumentItem.setTariffVersion(billingMasterdata.getTariffVersion());
@@ -838,17 +858,11 @@ public class BillingService {
         BigDecimal discountPercent = BigDecimalTools.makeZeroIfNull(billingMasterdata.getTariffDiscount());
         BigDecimal netValue = amount.multiply(tariffPpuInCent).divide(BigDecimal.valueOf(100.0))
                 .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal discountValue = netValue.multiply(discountPercent.divide(BigDecimal.valueOf(100.0)))
-                .setScale(2, RoundingMode.HALF_UP);
-        netValue = netValue.subtract(discountValue);
+        netValue = netValue.subtract(percentOf(netValue, discountPercent));
         // „USt nein“: die Position traegt 0 %, nicht den im Tarif stehengebliebenen Satz (261027-mm1)
-        BigDecimal vatPercent = billingMasterdata.getTariffUseVat()
-                ? BigDecimalTools.makeZeroIfNull(billingMasterdata.getTariffVatInPercent()) : BigDecimal.ZERO;
-        BigDecimal vatEuro = BigDecimal.valueOf(0);
-        if (billingMasterdata.getTariffUseVat()) {
-            vatEuro = netValue.multiply(vatPercent.divide(BigDecimal.valueOf(100.0)))
-                    .setScale(2, RoundingMode.HALF_UP);
-        }
+        boolean useVat = billingMasterdata.getTariffUseVat();
+        BigDecimal vatPercent = vatRate(useVat, billingMasterdata.getTariffVatInPercent());
+        BigDecimal vatEuro = vatAmount(useVat, netValue, vatPercent);
         BigDecimal grossValue = netValue.add(vatEuro);
 
         // Nullpositionen (0 €) werden i.d.R. unterdrueckt. ZVT-Positionen mit Energie bleiben
@@ -858,14 +872,8 @@ public class BillingService {
         newBillingDocumentItem.setAmount(amount);
         newBillingDocumentItem.setPricePerUnit(tariffPpuInCent);
         newBillingDocumentItem.setDiscountPercent(discountPercent);
-        newBillingDocumentItem.setVatPercent(vatPercent);
-        newBillingDocumentItem.setNetValue(netValue);
-        newBillingDocumentItem.setVatValueInEuro(vatEuro);
-        newBillingDocumentItem.setGrossValue(grossValue);
-        newBillingDocumentItem.setBillingDocument(billingDocument);
-
-        billingDocumentItems.add(newBillingDocumentItem);
-
+        addItem(billingDocument, billingDocumentItems, newBillingDocumentItem, netValue, vatPercent, vatEuro,
+                grossValue);
     }
 
     /**
@@ -887,15 +895,10 @@ public class BillingService {
         BillingDocumentItem newBillingDocumentItem = new BillingDocumentItem();
 
         BigDecimal discountPercentSafe = BigDecimalTools.makeZeroIfNull(discountPercent);
-        BigDecimal discountValue = price.multiply(discountPercentSafe.divide(BigDecimal.valueOf(100.0)))
-                .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal netValue = price.subtract(discountValue);
+        BigDecimal netValue = price.subtract(percentOf(price, discountPercentSafe));
         // „USt nein“: 0 % statt des stehengebliebenen Satzes (261027-mm1)
-        BigDecimal vatPercentSafe = useVat ? BigDecimalTools.makeZeroIfNull(vatPercent) : BigDecimal.ZERO;
-        BigDecimal vatEuro = useVat ? netValue
-                .multiply(vatPercentSafe.divide(BigDecimal.valueOf(100.0)))
-                .setScale(2, RoundingMode.HALF_UP)
-                    : BigDecimal.valueOf(0);
+        BigDecimal vatPercentSafe = vatRate(useVat, vatPercent);
+        BigDecimal vatEuro = vatAmount(useVat, netValue, vatPercentSafe);
         BigDecimal grossValue = netValue.add(vatEuro);
 
         if (BigDecimalTools.isNullOrZero(grossValue)) return; // Keine Nullposition!
@@ -908,14 +911,8 @@ public class BillingService {
         newBillingDocumentItem.setPricePerUnit(price);
         newBillingDocumentItem.setPpuUnit("€");
         newBillingDocumentItem.setDiscountPercent(discountPercentSafe);
-        newBillingDocumentItem.setNetValue(netValue);
-        newBillingDocumentItem.setVatPercent(vatPercentSafe);
-        newBillingDocumentItem.setVatValueInEuro(vatEuro);
-        newBillingDocumentItem.setGrossValue(grossValue);
-        newBillingDocumentItem.setBillingDocument(billingDocument);
-
-        billingDocumentItems.add(newBillingDocumentItem);
-
+        addItem(billingDocument, billingDocumentItems, newBillingDocumentItem, netValue, vatPercentSafe, vatEuro,
+                grossValue);
     }
 
     /**
@@ -977,11 +974,8 @@ public class BillingService {
         BillingDocumentItem newBillingDocumentItem = new BillingDocumentItem();
 
         // „USt nein“: 0 % statt des stehengebliebenen Satzes (261027-mm1)
-        BigDecimal vatPercentSafe = useVat ? BigDecimalTools.makeZeroIfNull(vatPercent) : BigDecimal.ZERO;
-        BigDecimal vatEuro = useVat ? pricePerMeter
-                .multiply(vatPercentSafe.divide(BigDecimal.valueOf(100.0)))
-                .setScale(2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO;
+        BigDecimal vatPercentSafe = vatRate(useVat, vatPercent);
+        BigDecimal vatEuro = vatAmount(useVat, pricePerMeter, vatPercentSafe);
         BigDecimal grossValue = pricePerMeter.add(vatEuro);
 
         if (BigDecimalTools.isNullOrZero(grossValue)) return; // Keine Nullposition!
@@ -992,22 +986,14 @@ public class BillingService {
         newBillingDocumentItem.setMeteringPointId(billingMasterdata.getMeteringPointId());
         newBillingDocumentItem.setMeteringPointType(billingMasterdata.getMeteringPointType());
         newBillingDocumentItem.setText(String.format(ZAEHLPUNKTGEBUEHR_TEXT + ": %s", billingMasterdata.getMeteringPointId()));
-        final String documentText = billingMasterdata.getTariffMeteringPointFeeText();
-        newBillingDocumentItem.setDocumentText(StringUtils.isNotEmpty(documentText) ?
-                documentText.replace("##", "\n"): documentText);
+        newBillingDocumentItem.setDocumentText(lineBreaks(billingMasterdata.getTariffMeteringPointFeeText()));
         newBillingDocumentItem.setTariffName(ZAEHLPUNKTGEBUEHR_TEXT);
         newBillingDocumentItem.setAmount(BigDecimal.ONE);
         newBillingDocumentItem.setPricePerUnit(pricePerMeter);
         newBillingDocumentItem.setDiscountPercent(BigDecimal.ZERO);
         newBillingDocumentItem.setPpuUnit("€");
-        newBillingDocumentItem.setNetValue(pricePerMeter);
-        newBillingDocumentItem.setVatPercent(vatPercentSafe);
-        newBillingDocumentItem.setVatValueInEuro(vatEuro);
-        newBillingDocumentItem.setGrossValue(grossValue);
-        newBillingDocumentItem.setBillingDocument(billingDocument);
-
-        billingDocumentItems.add(newBillingDocumentItem);
-
+        addItem(billingDocument, billingDocumentItems, newBillingDocumentItem, pricePerMeter, vatPercentSafe, vatEuro,
+                grossValue);
     }
 
     /**
