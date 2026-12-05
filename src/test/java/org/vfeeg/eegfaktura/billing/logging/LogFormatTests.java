@@ -69,7 +69,7 @@ class LogFormatTests {
                 "user.email", "kassier@example.org"); // not on the whitelist
         JsonNode json = json(environment, event(Level.ERROR, "Abrechnung fehlgeschlagen",
                 new IllegalStateException("broken \"quoted\"\nsecond line"), mdc,
-                LogFields.EVENT_ACTION, "billing.run.failed", "http.request.method", "POST",
+                LogFields.EVENT_ACTION, "billing_run.failed", "http.request.method", "POST",
                 "event.duration", 1_500_000L, "iban", "AT611904300234573201"));
 
         assertTrue(field(json, "@timestamp").matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z"),
@@ -78,7 +78,7 @@ class LogFormatTests {
         assertEquals("org.vfeeg.eegfaktura.billing.Sample", field(json, "log.logger"));
         assertEquals("eegfaktura-billing", field(json, "service.name"));
         assertEquals("9.9.9", field(json, "service.version"));
-        assertEquals("billing.run.failed", field(json, "event.action"));
+        assertEquals("billing_run.failed", field(json, "event.action"));
         assertEquals("req-1", field(json, "request.id"));
         assertEquals("RC100001", field(json, "tenant.id"));
         assertEquals("Abrechnung fehlgeschlagen", field(json, "message"));

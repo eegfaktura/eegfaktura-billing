@@ -101,7 +101,7 @@ public class BillingService {
             Optional<String> previewOnlyArea = billingMasterdataRepository.findFirstByTenantIdIgnoreCaseAndEegAreaIn(
                     doBillingParams.getTenantId(), AREAS_PREVIEW_ONLY).map(BillingMasterdata::getEegArea);
             if (previewOnlyArea.isPresent()) {
-                log.atWarn().addKeyValue(LogFields.EVENT_ACTION, "billing.run.refused")
+                log.atWarn().addKeyValue(LogFields.EVENT_ACTION, "billing_run.refused")
                         .log("Final billing run refused: community type {} gets a preview only", previewOnlyArea.get());
                 throw new IllegalArgumentException(PREVIEW_ONLY_FOR_AREA_TEXT);
             }

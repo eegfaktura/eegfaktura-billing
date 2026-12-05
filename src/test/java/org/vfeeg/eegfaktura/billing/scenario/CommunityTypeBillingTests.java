@@ -87,7 +87,7 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
         // eegfaktura-dev#56 #12: the refusal has a line of its own, not only the access line
         List<ILoggingEvent> refused = appender.list.stream()
                 .filter(line -> line.getKeyValuePairs() != null && line.getKeyValuePairs().stream().anyMatch(
-                        pair -> LogFields.EVENT_ACTION.equals(pair.key) && "billing.run.refused".equals(pair.value)))
+                        pair -> LogFields.EVENT_ACTION.equals(pair.key) && "billing_run.refused".equals(pair.value)))
                 .toList();
         assertThat(refused.size(), is(1));
         assertThat(refused.get(0).getMDCPropertyMap().get(LogFields.TENANT_ID), is(tenant));
