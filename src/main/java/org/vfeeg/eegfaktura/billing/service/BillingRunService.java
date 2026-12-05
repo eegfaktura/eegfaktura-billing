@@ -1,6 +1,5 @@
 package org.vfeeg.eegfaktura.billing.service;
 
-import org.apache.commons.lang3.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -166,7 +165,7 @@ public class BillingRunService {
         billingRunDTO.setNumberOfCreditNotes(billingRun.getNumberOfCreditNotes());
         // only a sent run: the note is written before the first mail, a FAILED or running send has it too
         billingRunDTO.setMailTemplateFallback(BillingDocumentMailService.STATUS_SENT.equals(billingRun.getMailStatus())
-                && StringUtils.contains(billingRun.getSendMailProtocol(), BillingDocumentMailService.TEMPLATE_FALLBACK_NOTE));
+                && billingRun.isMailTemplateFallback());
         return billingRunDTO;
     }
 

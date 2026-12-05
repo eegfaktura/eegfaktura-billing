@@ -18,7 +18,15 @@ this changelog highlights the changes relevant for overview and operations.
   since 1.10.0), the same spelling as `billing_run.recovered`; a log filter or dashboard on the old value needs the new
   one. The recovery no longer writes the summary line „x of y billing runs … set to FAILED“ when a run changed between
   the read and the update; such a run is neither set nor named. Documents, exports, mails, REST answers and the
-  database schema are unchanged.
+  database schema are unchanged (apart from the next entry).
+- **`mailTemplateFallback` of a run comes from a column instead of a text search** (CQ 261205-mm1-2, platform#280):
+  new column `billing_run.mail_template_fallback` (boolean, not null, default false, Flyway `V1_22`), written at the
+  end of every mail run (true when the default text was sent because the EEG's own text could not be used, false
+  otherwise). The migration sets it to true for existing runs whose stored send protocol holds the note „HINWEIS: Die
+  angepasste E-Mail-Vorlage konnte nicht verwendet werden …“, so they keep their flag. The JSON field
+  `mailTemplateFallback` of `BillingRunDTO` keeps its name and meaning (true only for a sent run, `SENT`); the note
+  stays in the protocol. **Rollback:** an older image ignores the column (its inserts get the default; a mail run of
+  the older image does not write it, so after a later roll-forward such a run shows no hint); the column can stay.
 
 ## [1.15.1] – 2026-12-03
 

@@ -20,8 +20,9 @@ import static org.hamcrest.Matchers.is;
 import static org.mockito.Mockito.when;
 
 /**
- * {@code mailTemplateFallback} of a run: true when its mails went out (SENT) and the protocol of that send holds the
- * note that the EEG's mail text could not be used (platform#280).
+ * {@code mailTemplateFallback} of a run: true when its mails went out (SENT) and that send used the default text
+ * because the EEG's mail text could not be used (platform#280; column {@code mail_template_fallback} since CQ
+ * 261205-mm1-2, the migration of stored protocols is in {@code MailTemplateFallbackMigrationTests}).
  */
 @ExtendWith(MockitoExtension.class)
 class MailTemplateFallbackTests {
@@ -40,38 +41,33 @@ class MailTemplateFallbackTests {
                 billingDocumentItemRepository, billingDocumentFileRepository, fileDataRepository);
     }
 
-    // the wording of protocols stored by earlier versions (since 22.10.2026), written out on purpose
-    private static final String STORED_NOTE = "HINWEIS: Die angepasste E-Mail-Vorlage konnte nicht verwendet werden, "
-            + "es wurde der Standardtext versendet. ";
-
     @Test
-    void sentRunWithTheFallbackNote() {
-        assertThat(fallback("SENT", "Send mail start at 2026-11-28T10:00+01:00: " + STORED_NOTE
-                + "a@example.org OK, "), is(true));
+    void sentRunWithTheFallback() {
+        assertThat(fallback("SENT", true), is(true));
     }
 
     @Test
-    void sentRunWithoutTheFallbackNote() {
-        assertThat(fallback("SENT", "Send mail start at 2026-11-28T10:00+01:00: a@example.org OK, "), is(false));
+    void sentRunWithoutTheFallback() {
+        assertThat(fallback("SENT", false), is(false));
     }
 
     @Test
     void failedOrRunningSendIsNoFallback() {
-        assertThat(fallback("FAILED", "Send mail start at …: " + STORED_NOTE + "a@example.org FEHLER,"), is(false));
-        assertThat(fallback("IN PROGRESS", "Send mail start at …: " + STORED_NOTE), is(false));
+        assertThat(fallback("FAILED", true), is(false));
+        assertThat(fallback("IN PROGRESS", true), is(false));
     }
 
     @Test
     void runWithoutMailRun() {
-        assertThat(fallback(null, null), is(false));
+        assertThat(fallback(null, false), is(false));
     }
 
-    private boolean fallback(String mailStatus, String protocol) {
+    private boolean fallback(String mailStatus, boolean templateFallback) {
         BillingRun run = new BillingRun();
         UUID id = UUID.randomUUID();
         run.setId(id);
         run.setMailStatus(mailStatus);
-        run.setSendMailProtocol(protocol);
+        run.setMailTemplateFallback(templateFallback);
         when(billingRunRepository.findById(id)).thenReturn(Optional.of(run));
         return service.get(id).isMailTemplateFallback();
     }

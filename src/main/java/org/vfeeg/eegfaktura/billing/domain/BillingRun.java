@@ -49,6 +49,10 @@ public class BillingRun {
     @Column (columnDefinition = "TEXT")
     private String sendMailProtocol;
 
+    /** The last mail run sent the default text: the EEG's own mail text could not be used (platform#280). */
+    @Column(nullable = false)
+    private boolean mailTemplateFallback;
+
     @Column
     private LocalDateTime mailStatusDateTime;
 

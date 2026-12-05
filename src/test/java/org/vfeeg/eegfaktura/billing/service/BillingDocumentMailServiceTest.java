@@ -266,6 +266,25 @@ class BillingDocumentMailServiceTest {
     }
 
     @Test
+    @DisplayName("The run records whether its last send used the default text (CQ 261205-mm1-2)")
+    void theRunRecordsTheFallbackOfItsLastSend() throws Exception {
+        stored("Betreff {member.gone}", "<p>Hallo <span data-ph=\"member.gone\">x</span></p>");
+
+        service.sendAllBillingDocuments(run.getId());
+
+        assertTrue(run.isMailTemplateFallback());
+        verify(runRepository).save(run);
+
+        // a further send of the run (FAILED allows it) with a usable text clears the flag
+        run.setMailStatus("FAILED");
+        stored("Hallo", "<p>Hallo <span data-ph=\"recipient.name\">x</span></p>");
+
+        service.sendAllBillingDocuments(run.getId());
+
+        assertFalse(run.isMailTemplateFallback());
+    }
+
+    @Test
     @DisplayName("A stored text that cannot be rendered: the default is sent and the run protocol says so")
     void brokenStoredTextFallsBack() throws Exception {
         stored("Betreff {member.gone}", "<p>Hallo <span data-ph=\"member.gone\">x</span></p>");
