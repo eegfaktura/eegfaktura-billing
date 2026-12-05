@@ -14,6 +14,7 @@ import org.vfeeg.eegfaktura.billing.repos.BillingMasterdataRepository;
 import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
 import org.vfeeg.eegfaktura.billing.security.Authority;
 import org.vfeeg.eegfaktura.billing.security.TenantContext;
+import org.vfeeg.eegfaktura.billing.support.LogCapture;
 import org.vfeeg.eegfaktura.billing.util.AppProperties;
 
 import java.time.OffsetDateTime;
@@ -133,22 +134,14 @@ class MailTemplateServiceTest {
     void failedTestMailWarningNamesNeitherTenantNorAddress() throws Exception {
         when(emailService.sendEmail(anyString(), anyString(), any(), anyString(), anyString(), any(List.class),
                 any(Map.class))).thenThrow(new org.springframework.mail.MailSendException("550 <me@example.com> rejected"));
-        ch.qos.logback.classic.Logger logger =
-                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(MailTemplateService.class);
-        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
-                new ch.qos.logback.core.read.ListAppender<>();
-        appender.start();
-        logger.addAppender(appender);
-        try {
-            assertThrows(MailTemplateService.TestMailFailedException.class,
-                    () -> service.sendTest(TENANT, MailTemplateCatalog.BILLING_DOCUMENT,
-                            new TestRequest(MailTemplateService.RECIPIENT_ME, "x", "<p>x</p>", null), "me@example.com"));
-        } finally {
-            logger.detachAppender(appender);
-        }
+        List<ch.qos.logback.classic.spi.ILoggingEvent> lines = LogCapture.during(MailTemplateService.class,
+                () -> assertThrows(MailTemplateService.TestMailFailedException.class,
+                        () -> service.sendTest(TENANT, MailTemplateCatalog.BILLING_DOCUMENT,
+                                new TestRequest(MailTemplateService.RECIPIENT_ME, "x", "<p>x</p>", null),
+                                "me@example.com")));
 
-        assertEquals(1, appender.list.size(), "" + appender.list);
-        ch.qos.logback.classic.spi.ILoggingEvent warning = appender.list.get(0);
+        assertEquals(1, lines.size(), "" + lines);
+        ch.qos.logback.classic.spi.ILoggingEvent warning = lines.get(0);
         assertEquals(ch.qos.logback.classic.Level.WARN, warning.getLevel());
         assertFalse(warning.getFormattedMessage().contains(TENANT), warning.getFormattedMessage());
         String line = new org.vfeeg.eegfaktura.billing.logging.EcsTextFormatter(

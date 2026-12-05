@@ -1,15 +1,13 @@
 package org.vfeeg.eegfaktura.billing.scenario;
 
-import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -27,6 +25,7 @@ import org.vfeeg.eegfaktura.billing.service.BillingRunLauncher;
 import org.vfeeg.eegfaktura.billing.service.BillingService;
 import org.vfeeg.eegfaktura.billing.support.BillingRunFixture;
 import org.vfeeg.eegfaktura.billing.support.BillingScenarioBase;
+import org.vfeeg.eegfaktura.billing.support.LogCapture;
 
 import java.util.List;
 
@@ -49,21 +48,18 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
     @Autowired
     private BillingRunRepository billingRunRepository;
 
-    private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
-    private final Logger serviceLogger = (Logger) LoggerFactory.getLogger(BillingService.class);
+    @RegisterExtension
+    final LogCapture log = new LogCapture(BillingService.class);
 
     @BeforeEach
     void requestTenant() {
         TenantContext.setCurrentTenant(new Authority(tenant));
         MDC.put(LogFields.TENANT_ID, tenant); // LogContextFilter of the request
-        appender.start();
-        serviceLogger.addAppender(appender);
     }
 
     @AfterEach
     void clearRequestTenant() {
         TenantContext.setCurrentTenant(null);
-        serviceLogger.detachAppender(appender);
         MDC.remove(LogFields.TENANT_ID);
     }
 
@@ -85,7 +81,7 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
         assertThat(response.getBody().getBillingRunId(), nullValue());
         assertThat(count("billing_run where tenant_id = ?"), is(0));
         // eegfaktura-dev#56 #12: the refusal has a line of its own, not only the access line
-        List<ILoggingEvent> refused = appender.list.stream()
+        List<ILoggingEvent> refused = log.lines().stream()
                 .filter(line -> line.getKeyValuePairs() != null && line.getKeyValuePairs().stream().anyMatch(
                         pair -> LogFields.EVENT_ACTION.equals(pair.key) && "billing_run.refused".equals(pair.value)))
                 .toList();

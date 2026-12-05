@@ -1,18 +1,16 @@
 package org.vfeeg.eegfaktura.billing.logging;
 
-import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.DispatcherType;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.MDC;
 import org.slf4j.event.KeyValuePair;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.servlet.HandlerMapping;
+import org.vfeeg.eegfaktura.billing.support.LogCapture;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,18 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RequestLogFilterTests {
 
     private final RequestLogFilter filter = new RequestLogFilter();
-    private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
-
-    @BeforeEach
-    void attach() {
-        appender.start();
-        ((Logger) RequestLogFilter.ACCESS).addAppender(appender);
-    }
-
-    @AfterEach
-    void detach() {
-        ((Logger) RequestLogFilter.ACCESS).detachAppender(appender);
-    }
+    @RegisterExtension
+    final LogCapture log = new LogCapture(RequestLogFilter.ACCESS);
 
     private static Map<String, Object> fields(ILoggingEvent event) {
         Map<String, Object> fields = new HashMap<>(event.getMDCPropertyMap());
@@ -60,7 +48,7 @@ class RequestLogFilterTests {
             req.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/fileData/{id}");
             throw new AccessDeniedException("refused");
         }));
-        assertTrue(appender.list.isEmpty(), "status unknown before the error dispatch");
+        assertTrue(log.lines().isEmpty(), "status unknown before the error dispatch");
         assertNull(MDC.get(LogFields.REQUEST_ID), "MDC cleared between the dispatches");
 
         // the container's error dispatch: /error answers 403, the error controller's own pattern must not win
@@ -70,14 +58,14 @@ class RequestLogFilterTests {
             ((MockHttpServletResponse) res).setStatus(403);
         });
 
-        assertEquals(1, appender.list.size());
-        Map<String, Object> f = fields(appender.list.get(0));
+        assertEquals(1, log.lines().size());
+        Map<String, Object> f = fields(log.lines().get(0));
         assertEquals(403, f.get("http.response.status_code"));
         assertEquals("refused", f.get("event.outcome"));
         assertEquals("/api/fileData/{id}", f.get("http.route"));
         assertEquals("req-7", f.get("request.id"));
         assertEquals(AccessDeniedException.class.getName(), f.get("error.type"));
-        assertEquals("GET /api/fileData/{id} 403", appender.list.get(0).getFormattedMessage());
+        assertEquals("GET /api/fileData/{id} 403", log.lines().get(0).getFormattedMessage());
         assertNull(MDC.get(LogFields.REQUEST_ID));
     }
 
@@ -89,8 +77,8 @@ class RequestLogFilterTests {
         request.setDispatcherType(DispatcherType.ERROR);
         filter.doFilter(request, response, (req, res) -> { });
 
-        assertEquals(1, appender.list.size());
-        assertEquals(401, fields(appender.list.get(0)).get("http.response.status_code"));
+        assertEquals(1, log.lines().size());
+        assertEquals(401, fields(log.lines().get(0)).get("http.response.status_code"));
     }
 
     @Test
@@ -123,8 +111,8 @@ class RequestLogFilterTests {
             throw new IllegalStateException("broken stream");
         }));
 
-        assertEquals(1, appender.list.size());
-        Map<String, Object> f = fields(appender.list.get(0));
+        assertEquals(1, log.lines().size());
+        Map<String, Object> f = fields(log.lines().get(0));
         assertEquals(200, f.get("http.response.status_code"));
         assertEquals("failure", f.get("event.outcome"));
     }

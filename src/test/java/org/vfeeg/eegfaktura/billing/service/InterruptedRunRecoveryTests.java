@@ -1,19 +1,16 @@
 package org.vfeeg.eegfaktura.billing.service;
 
 import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.Mockito;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
 import org.vfeeg.eegfaktura.billing.support.BillingScenarioBase;
+import org.vfeeg.eegfaktura.billing.support.LogCapture;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,19 +38,8 @@ class InterruptedRunRecoveryTests extends BillingScenarioBase {
     @Autowired
     private BillingRunRepository billingRunRepository;
 
-    private final Logger logger = (Logger) LoggerFactory.getLogger(InterruptedRunRecovery.class);
-    private final ListAppender<ILoggingEvent> lines = new ListAppender<>();
-
-    @BeforeEach
-    void attach() {
-        lines.start();
-        logger.addAppender(lines);
-    }
-
-    @AfterEach
-    void detach() {
-        logger.detachAppender(lines);
-    }
+    @RegisterExtension
+    final LogCapture log = new LogCapture(InterruptedRunRecovery.class);
 
     @Test
     void aRunClaimedBeforeTheStartIsFailed() {
@@ -121,12 +107,12 @@ class InterruptedRunRecoveryTests extends BillingScenarioBase {
 
         assertThat(new InterruptedRunRecovery(repository).failRunsClaimedBefore(STARTED_AT), is(0));
 
-        assertThat(lines.list, is(List.of()));
+        assertThat(log.lines(), is(List.of()));
     }
 
     /** The lines of this test's community: the query sees every community of the shared database. */
     private List<ILoggingEvent> own() {
-        return lines.list.stream().filter(line -> tenant.toUpperCase().equals(fields(line).get("tenant.id"))).toList();
+        return log.lines().stream().filter(line -> tenant.toUpperCase().equals(fields(line).get("tenant.id"))).toList();
     }
 
     private static Map<String, Object> fields(ILoggingEvent line) {
