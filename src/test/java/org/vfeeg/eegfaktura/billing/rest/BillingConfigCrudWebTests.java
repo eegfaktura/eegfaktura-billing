@@ -1,6 +1,5 @@
 package org.vfeeg.eegfaktura.billing.rest;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -9,6 +8,7 @@ import org.vfeeg.eegfaktura.billing.model.BillingConfigDTO;
 import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -69,14 +69,14 @@ class BillingConfigCrudWebTests extends BillingConfigWebSlice {
 
     /**
      * F8: the body names the own community, the stored record belongs to another one. The stored
-     * record's tenant must decide; today only the body's is compared.
+     * record's tenant decides (known-errors #19, fixed); that the refusal is a 500 and not a 403 is
+     * known-errors #20, pinned as disabled rows of the endpoint matrix.
      */
-    @Disabled("known-errors #19")
     @Test
-    void updateOfAForeignStoredConfigIsForbidden() throws Exception {
+    void updateOfAForeignStoredConfigIsRefused() throws Exception {
         when(billingConfigService.get(ID)).thenReturn(config(FOREIGN));
         mvc.perform(endpoint(PUT, CONFIGS + "/{id}").request(OWN, OWN, TestTokens.admin()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().is(greaterThanOrEqualTo(300)));
         verify(billingConfigService, never()).update(any(), any());
     }
 
