@@ -8,7 +8,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
-import org.vfeeg.eegfaktura.billing.model.Allocation;
 import org.vfeeg.eegfaktura.billing.model.DoBillingParams;
 import org.vfeeg.eegfaktura.billing.model.DoBillingResults;
 import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
@@ -16,7 +15,6 @@ import org.vfeeg.eegfaktura.billing.rest.BillingResource;
 import org.vfeeg.eegfaktura.billing.security.Authority;
 import org.vfeeg.eegfaktura.billing.security.TenantContext;
 import org.vfeeg.eegfaktura.billing.service.BillingService;
-import org.vfeeg.eegfaktura.billing.support.AllocationBuilder;
 import org.vfeeg.eegfaktura.billing.support.BillingRunFixture;
 import org.vfeeg.eegfaktura.billing.support.BillingScenarioBase;
 
@@ -57,10 +55,7 @@ class FinalRunOverlapTests extends BillingScenarioBase {
     }
 
     private DoBillingParams params(String period, boolean preview) {
-        DoBillingParams params = world.params(PERIOD_TYPE, period, preview);
-        params.setClearingDocumentDate(REFERENCE_DATE);
-        params.setAllocations(new Allocation[]{AllocationBuilder.of(participant(1), "C1", "100")});
-        return params;
+        return oneAllocationParams(world, period, preview);
     }
 
     private void billFinal(String period) {

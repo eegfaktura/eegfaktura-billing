@@ -17,7 +17,6 @@ import org.springframework.http.ResponseEntity;
 import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 import org.vfeeg.eegfaktura.billing.logging.LogFields;
-import org.vfeeg.eegfaktura.billing.model.Allocation;
 import org.vfeeg.eegfaktura.billing.model.DoBillingParams;
 import org.vfeeg.eegfaktura.billing.model.DoBillingResults;
 import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
@@ -26,7 +25,6 @@ import org.vfeeg.eegfaktura.billing.security.Authority;
 import org.vfeeg.eegfaktura.billing.security.TenantContext;
 import org.vfeeg.eegfaktura.billing.service.BillingRunLauncher;
 import org.vfeeg.eegfaktura.billing.service.BillingService;
-import org.vfeeg.eegfaktura.billing.support.AllocationBuilder;
 import org.vfeeg.eegfaktura.billing.support.BillingRunFixture;
 import org.vfeeg.eegfaktura.billing.support.BillingScenarioBase;
 
@@ -75,19 +73,12 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
         return world;
     }
 
-    private static DoBillingParams params(BillingRunFixture world, boolean preview) {
-        DoBillingParams params = world.params(PERIOD_TYPE, PERIOD, preview);
-        params.setClearingDocumentDate(REFERENCE_DATE);
-        params.setAllocations(new Allocation[] {AllocationBuilder.of(participant(1), "C1", "100")});
-        return params;
-    }
-
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"P2P", "EVA"})
     void aFinalRunOfP2pAndEvaIsRefusedWithoutARun(String area) {
         BillingRunFixture world = community(area);
 
-        ResponseEntity<DoBillingResults> response = billingResource.startBilling(params(world, false));
+        ResponseEntity<DoBillingResults> response = billingResource.startBilling(oneAllocationParams(world, PERIOD, false));
 
         assertThat(response.getStatusCode(), is(HttpStatus.BAD_REQUEST));
         assertThat(response.getBody().getAbstractText(), is(PREVIEW_ONLY));
@@ -113,7 +104,7 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
     @Test
     void theTenantCaseOfTheRequestDoesNotMatter() {
         BillingRunFixture world = community("P2P");
-        DoBillingParams params = params(world, false);
+        DoBillingParams params = oneAllocationParams(world, PERIOD, false);
         params.setTenantId(tenant.toLowerCase());
 
         ResponseEntity<DoBillingResults> response = billingResource.startBilling(params);
@@ -127,10 +118,10 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
     @Test
     void anExistingRunOfACommunitySwitchedToP2pIsRefused() {
         BillingRunFixture world = community("LOCAL");
-        BillingRun earlier = billingService.acceptBillingRun(params(world, true));
+        BillingRun earlier = billingService.acceptBillingRun(oneAllocationParams(world, PERIOD, true));
         jdbc.update("update base.billing_masterdata set eeg_area = 'P2P' where tenant_id = ?", tenant);
 
-        ResponseEntity<DoBillingResults> response = billingResource.startBilling(params(world, false));
+        ResponseEntity<DoBillingResults> response = billingResource.startBilling(oneAllocationParams(world, PERIOD, false));
 
         assertThat(response.getStatusCode(), is(HttpStatus.BAD_REQUEST));
         assertThat(response.getBody().getAbstractText(), is(PREVIEW_ONLY));
@@ -158,7 +149,7 @@ class CommunityTypeBillingTests extends BillingScenarioBase {
     }
 
     private void billsOneDocument(BillingRunFixture world, boolean preview) {
-        DoBillingParams params = params(world, preview);
+        DoBillingParams params = oneAllocationParams(world, PERIOD, preview);
 
         BillingRun accepted = billingService.acceptBillingRun(params);
         assertThat(billingService.claimBillingRun(accepted.getId()), is(true));

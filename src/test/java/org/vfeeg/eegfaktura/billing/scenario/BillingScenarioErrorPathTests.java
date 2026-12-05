@@ -5,7 +5,6 @@ import org.springframework.http.HttpStatus;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 import org.vfeeg.eegfaktura.billing.model.BillingDocumentDTO;
 import org.vfeeg.eegfaktura.billing.model.BillingRunDTO;
-import org.vfeeg.eegfaktura.billing.model.DoBillingParams;
 import org.vfeeg.eegfaktura.billing.model.DoBillingResults;
 import org.vfeeg.eegfaktura.billing.model.ParticipantAmount;
 import org.vfeeg.eegfaktura.billing.service.BillingRunService;
@@ -353,11 +352,6 @@ class BillingScenarioErrorPathTests extends BillingScenarioBase {
         return run;
     }
 
-    private DoBillingParams params(BillingRunFixture world, String period, boolean preview) {
-        DoBillingParams params = world.params(PERIOD_TYPE, period, preview);
-        params.setClearingDocumentDate(REFERENCE_DATE);
-        return params;
-    }
 
     private BillingDocumentDTO single(UUID runId) {
         List<BillingDocumentDTO> docs = documents(runId);

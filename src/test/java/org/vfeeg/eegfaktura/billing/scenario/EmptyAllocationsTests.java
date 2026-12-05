@@ -52,8 +52,7 @@ class EmptyAllocationsTests extends BillingScenarioBase {
     }
 
     private DoBillingParams params(BillingRunFixture world, boolean preview, Allocation[] allocations) {
-        DoBillingParams params = world.params(PERIOD_TYPE, PERIOD, preview);
-        params.setClearingDocumentDate(REFERENCE_DATE);
+        DoBillingParams params = params(world, PERIOD, preview);
         params.setAllocations(allocations);
         return params;
     }
