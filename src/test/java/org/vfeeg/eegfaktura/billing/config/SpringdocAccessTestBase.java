@@ -2,13 +2,13 @@ package org.vfeeg.eegfaktura.billing.config;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.vfeeg.eegfaktura.billing.security.Authority;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.vfeeg.eegfaktura.billing.support.PostgresContainerHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.vfeeg.eegfaktura.billing.security.Authority;
 import org.vfeeg.eegfaktura.billing.security.JwtAuthentication;
 import org.vfeeg.eegfaktura.billing.security.JwtTokenService;
+import org.vfeeg.eegfaktura.billing.support.PostgresContainerHolder;
 
 import java.net.URI;
 import java.net.http.HttpClient;

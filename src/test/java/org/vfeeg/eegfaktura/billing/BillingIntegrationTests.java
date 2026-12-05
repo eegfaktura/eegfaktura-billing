@@ -1,6 +1,5 @@
 package org.vfeeg.eegfaktura.billing;
 
-import org.vfeeg.eegfaktura.billing.support.SyncBilling;
 import jakarta.transaction.Transactional;
 import jakarta.validation.constraints.NotNull;
 import org.opentest4j.AssertionFailedError;
@@ -20,6 +19,7 @@ import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
 import org.vfeeg.eegfaktura.billing.support.PostgresIntegrationTest;
 import org.vfeeg.eegfaktura.billing.service.*;
 import org.vfeeg.eegfaktura.billing.support.DocumentReaders;
+import org.vfeeg.eegfaktura.billing.support.SyncBilling;
 import org.vfeeg.eegfaktura.billing.util.BigDecimalTools;
 
 import java.io.IOException;

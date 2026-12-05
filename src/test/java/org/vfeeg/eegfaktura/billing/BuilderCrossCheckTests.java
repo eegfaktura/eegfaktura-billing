@@ -1,6 +1,5 @@
 package org.vfeeg.eegfaktura.billing;
 
-import org.vfeeg.eegfaktura.billing.support.SyncBilling;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +13,7 @@ import org.vfeeg.eegfaktura.billing.service.BillingDocumentService;
 import org.vfeeg.eegfaktura.billing.service.BillingService;
 import org.vfeeg.eegfaktura.billing.support.BillingRunFixture;
 import org.vfeeg.eegfaktura.billing.support.PostgresIntegrationTest;
+import org.vfeeg.eegfaktura.billing.support.SyncBilling;
 
 import java.math.BigDecimal;
 import java.util.List;
