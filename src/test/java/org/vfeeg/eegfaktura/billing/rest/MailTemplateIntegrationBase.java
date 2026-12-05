@@ -50,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureMockMvc
 @SqlConfig(encoding = "UTF-8")
-@Sql(scripts = "/billing_master_data.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+@Sql(scripts = {"/base_masterdata_ddl.sql", "/billing_master_data.sql"}, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 abstract class MailTemplateIntegrationBase {
 
     /** TE100100 has EEG master data in billing_master_data.sql (eeg-holy-grail@gmx.at). */

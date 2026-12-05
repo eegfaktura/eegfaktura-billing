@@ -156,7 +156,7 @@ class BillingIntegrationTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void testBillingMasterdata() {
 
         List<BillingMasterdata> billingMasterdataList = billingMasterdataRepository.findByTenantId("TE100100");
@@ -566,7 +566,7 @@ class BillingIntegrationTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void testBillingServicePreview() {
         createBillingConfig(false);
         LocalDate runDay = LocalDate.now();
@@ -577,7 +577,7 @@ class BillingIntegrationTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void testBillingServiceFinal() {
         createBillingConfig(false);
         LocalDate runDay = LocalDate.now();
@@ -588,7 +588,7 @@ class BillingIntegrationTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void testBillingServiceFinalWithDocumentDate()  {
         createBillingConfig(false);
         LocalDate documentDate = LocalDate.parse("2022-12-31");
@@ -599,7 +599,7 @@ class BillingIntegrationTests {
     }
 
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void testBillingServiceFinalWithDocumentDate_reverseChargeCreditNotes()  {
         createBillingConfig(true);
         LocalDate documentDate = LocalDate.parse("2022-12-31");
@@ -611,7 +611,7 @@ class BillingIntegrationTests {
 
     /** T2: the export lists the five documents and nine items with the gross sum of the run (1365.32). */
     @Test
-    @Sql("/billing_master_data.sql")
+    @Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
     void testBillingXlsxService() throws IOException {
         createBillingConfig(false);
         DoBillingResults doBillingResults = billingService.doBilling(params(false, LocalDate.parse("2023-12-31")));

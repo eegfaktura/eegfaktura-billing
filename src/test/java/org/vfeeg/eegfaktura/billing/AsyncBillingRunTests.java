@@ -39,7 +39,7 @@ import static org.vfeeg.eegfaktura.billing.support.BillingScenarioBase.participa
 @SqlConfig(encoding = "UTF-8")
 // legt base.billing_masterdata an (View-Ersatz im Testcontainer); seit platform#229 liest schon die Annahme
 // des Laufs die Stammdaten (Gemeinschaftstyp), also jeder Test
-@Sql("/billing_master_data.sql")
+@Sql({"/base_masterdata_ddl.sql", "/billing_master_data.sql"})
 class AsyncBillingRunTests {
 
     @Container
