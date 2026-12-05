@@ -8,6 +8,18 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Changed
+- **Code-quality review December 2026** (CQ 261205-mm1-1, -3 to -13; tracking billing 261205-mm1): one classifier for
+  the kind of a document item (`BillingService.itemKind`) used by the PDF, the export and the participant amounts, with
+  a test that pins the outputs of every item variant with and without item type; one query for the final runs that
+  count (overlap check and settlement state); the recovery at start lets the update decide which RUNNING run it sets
+  to FAILED; small clean-ups in code, tests and the provenance notes of the copied files. **Log:** the WARN line of a
+  refused final run of a P2P/EVA community now carries `event.action=billing_run.refused` (was `billing.run.refused`,
+  since 1.10.0), the same spelling as `billing_run.recovered`; a log filter or dashboard on the old value needs the new
+  one. The recovery no longer writes the summary line „x of y billing runs … set to FAILED“ when a run changed between
+  the read and the update; such a run is neither set nor named. Documents, exports, mails, REST answers and the
+  database schema are unchanged.
+
 ## [1.15.1] – 2026-12-03
 
 ### Security
