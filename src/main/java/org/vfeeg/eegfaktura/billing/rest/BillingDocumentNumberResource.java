@@ -26,7 +26,6 @@ public class BillingDocumentNumberResource {
         this.billingDocumentNumberService = billingDocumentNumberService;
     }
 
-
     @GetMapping("/{id}")
     public ResponseEntity<BillingDocumentNumberDTO> getBillingDocumentNumber(
             @PathVariable(name = "id") final UUID id) {
@@ -34,7 +33,6 @@ public class BillingDocumentNumberResource {
         TenantContext.validateTenant(billingDocumentNumberDTO.getTenantId());
         return ResponseEntity.ok(billingDocumentNumberDTO);
     }
-
 
     @DeleteMapping("/{id}")
     @ApiResponse(responseCode = "204")

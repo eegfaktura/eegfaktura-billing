@@ -31,7 +31,6 @@ public class BillingConfigResource {
         this.fileDataService = fileDataService;
     }
 
-
     @GetMapping("/tenant/{tenantId}")
     public ResponseEntity<BillingConfigDTO> getBillingConfigByTenantId(
             @PathVariable(name = "tenantId") final String tenantId) {

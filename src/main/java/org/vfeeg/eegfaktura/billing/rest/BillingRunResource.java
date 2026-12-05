@@ -46,7 +46,6 @@ public class BillingRunResource {
         this.billingRunActionLock = billingRunActionLock;
     }
 
-
     @GetMapping("/{tenantId}/{clearingPeriodType}/{clearingPeriodIdentifier}")
     public ResponseEntity<List<BillingRunDTO>> getAllBillingRuns(
             @PathVariable(name = "tenantId") final String tenantId,
@@ -123,7 +122,6 @@ public class BillingRunResource {
         });
 
     }
-
 
     @DeleteMapping("/{id}")
     @ApiResponse(responseCode = "204")

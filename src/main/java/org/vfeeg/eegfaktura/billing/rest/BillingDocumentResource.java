@@ -29,7 +29,6 @@ public class BillingDocumentResource {
         this.joiningFeeService = joiningFeeService;
     }
 
-
     @GetMapping("/tenant/{id}/{year}")
     public ResponseEntity<List<BillingDocumentDTO>> getBillingDocumentsByTenantIdAndYear(
             @PathVariable(name = "year") final int year,
@@ -73,7 +72,6 @@ public class BillingDocumentResource {
         return ResponseEntity.noContent().build();
     }
 
-
     @GetMapping("/{id}")
     public ResponseEntity<BillingDocumentDTO> getBillingDocument(
             @PathVariable(name = "id") final UUID id) {
@@ -81,7 +79,6 @@ public class BillingDocumentResource {
         TenantContext.validateTenant(billingDocumentDTO.getTenantId());
         return ResponseEntity.ok(billingDocumentDTO);
     }
-
 
     @DeleteMapping("/{id}")
     @ApiResponse(responseCode = "204")
