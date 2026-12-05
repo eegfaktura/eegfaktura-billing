@@ -71,8 +71,13 @@ class JwtTokenServiceTests {
         assertThat(authentication.getClientId(), is(nullValue()));
     }
 
+    /**
+     * Documents the current, deliberately tolerant behaviour: a Keycloak API client sends {@code tenant} as a
+     * single string, so such a token is not rejected; it just grants nothing. The open error is the missing
+     * client binding (eegfaktura-dev tracking billing 261008-ca1), not this tolerance.
+     */
     @Test
-    void aTenantClaimThatIsNoArrayGrantsNothingButDoesNotReject() {
+    void aTenantClaimThatIsNoArrayGrantsNothingButDoesNotReject_261008ca1() {
         JwtAuthentication authentication = check(claims().withClaim("tenant", "RC1"));
 
         assertThat(authentication.getAuthorities().isEmpty(), is(true));
