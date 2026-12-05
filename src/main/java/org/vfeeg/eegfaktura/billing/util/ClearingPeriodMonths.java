@@ -27,10 +27,10 @@ public final class ClearingPeriodMonths {
         if (matcher == null || !matcher.matches()) {
             return Optional.empty();
         }
-        // the canonical form: "05" is the month 5, which the parser of the text form does not know
-        String canonical = "Abr_" + matcher.group(1) + "-" + matcher.group(2)
-                + (matcher.group(3) == null ? "" : "-" + Integer.parseInt(matcher.group(3)));
-        return ClearingPeriodIdentifierTool.parse(canonical).map(period -> new ClearingPeriodMonths(
+        // "05" is the month 5; a number out of 1-12 is no period
+        int number = matcher.group(3) == null ? 0 : Integer.parseInt(matcher.group(3));
+        return ClearingPeriodIdentifierTool.months(matcher.group(1), Integer.parseInt(matcher.group(2)),
+                number >= 1 && number <= 12 ? number : 0).map(period -> new ClearingPeriodMonths(
                 period.start().getYear() * 12 + period.start().getMonthValue(),
                 period.end().getYear() * 12 + period.end().getMonthValue()));
     }

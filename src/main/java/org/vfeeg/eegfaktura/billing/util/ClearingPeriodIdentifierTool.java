@@ -40,7 +40,12 @@ import java.util.Optional;
         int year = Integer.parseInt(tokens[2]);
         String text = tokens.length > 3 ? tokens[3] : "";
         int period = text.matches("[1-9]|1[0-2]") ? Integer.parseInt(text) : 0;
-        return switch (tokens[1]) {
+        return months(tokens[1], year, period);
+    }
+
+    /** The period of a type ("Y", "YH", "YQ", "YM"), a year and a period number (0: none or invalid). */
+    static Optional<Period> months(String type, int year, int period) {
+        return switch (type) {
             case "Y" -> months(year, 1, 12);
             case "YH" -> period >= 1 && period <= 2 ? months(year, period * 6 - 5, period * 6) : Optional.empty();
             case "YQ" -> period >= 1 && period <= 4 ? months(year, period * 3 - 2, period * 3) : Optional.empty();
