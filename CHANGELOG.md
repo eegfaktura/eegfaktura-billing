@@ -8,6 +8,11 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Changed
+- **CI: only the full test suite saves the Maven cache.** The unit and the full job shared setup-java's Maven cache,
+  and the job that finished first saved it; when that was the unit job the plugins only `mvn verify` needs were
+  missing (15 MB) and every full run fetched them again from Maven Central. The unit job now only restores the cache.
+
 ## [1.16.0] – 2026-12-06
 
 ### Changed
