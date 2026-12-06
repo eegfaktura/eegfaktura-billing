@@ -1,5 +1,6 @@
 package org.vfeeg.eegfaktura.billing.service;
 
+import org.springframework.stereotype.Component;
 import lombok.extern.slf4j.Slf4j;
 import org.vfeeg.eegfaktura.billing.domain.BillingMailTemplate;
 import org.vfeeg.eegfaktura.billing.domain.BillingMailTemplateFile;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
  * {@link MailTemplateService}, which keeps the public entry points.
  */
 @Slf4j
+@Component
 class MailTemplateSending {
 
     private final MailTemplateCatalog catalog;

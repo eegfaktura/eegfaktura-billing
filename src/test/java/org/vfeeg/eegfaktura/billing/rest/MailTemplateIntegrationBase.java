@@ -21,7 +21,6 @@ import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.vfeeg.eegfaktura.billing.repos.BillingConfigRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingMailTemplateRepository;
 import org.vfeeg.eegfaktura.billing.security.Authority;
@@ -29,6 +28,7 @@ import org.vfeeg.eegfaktura.billing.security.JwtAuthentication;
 import org.vfeeg.eegfaktura.billing.security.JwtTokenService;
 import org.vfeeg.eegfaktura.billing.service.MailTemplateCatalog;
 import org.vfeeg.eegfaktura.billing.service.MailTemplateService;
+import org.vfeeg.eegfaktura.billing.support.PostgresContainerHolder;
 
 import java.io.ByteArrayOutputStream;
 import java.util.List;
@@ -51,6 +51,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @SqlConfig(encoding = "UTF-8")
 @Sql(scripts = {"/base_masterdata_ddl.sql", "/billing_master_data.sql"}, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+// The master data is committed and the database is shared with the other integration tests: delete only this
+// class's tenants (TE100100 from the script, te400400 from MailTemplateAccessAndSendTests; case-insensitive).
+@Sql(statements = "delete from base.billing_masterdata where lower(tenant_id) in ('te100100', 'te400400')", executionPhase = Sql.ExecutionPhase.AFTER_TEST_CLASS)
 abstract class MailTemplateIntegrationBase {
 
     /** TE100100 has EEG master data in billing_master_data.sql (eeg-holy-grail@gmx.at). */
@@ -83,22 +86,9 @@ abstract class MailTemplateIntegrationBase {
         return out.toByteArray();
     }
 
-    // started here, not via @Container: the class-level @Sql below runs before the Testcontainers
-    // extension would start it
-    public static PostgreSQLContainer<?> postgreSQLContainer = new PostgreSQLContainer<>("postgres:15-alpine")
-            .withUsername("sa")
-            .withPassword("sa")
-            .withReuse(true);
-
-    static {
-        postgreSQLContainer.start();
-    }
-
     @DynamicPropertySource
     static void postgresqlProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgreSQLContainer::getJdbcUrl);
-        registry.add("spring.datasource.password", postgreSQLContainer::getPassword);
-        registry.add("spring.datasource.username", postgreSQLContainer::getUsername);
+        PostgresContainerHolder.register(registry);
     }
 
     @Autowired

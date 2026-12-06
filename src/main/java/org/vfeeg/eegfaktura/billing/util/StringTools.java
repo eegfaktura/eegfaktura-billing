@@ -1,6 +1,5 @@
 package org.vfeeg.eegfaktura.billing.util;
 
-import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.stream.Collectors;

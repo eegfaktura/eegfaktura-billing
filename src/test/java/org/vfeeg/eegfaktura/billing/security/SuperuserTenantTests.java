@@ -1,6 +1,7 @@
 package org.vfeeg.eegfaktura.billing.security;
 
-import org.json.JSONObject;
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.algorithms.Algorithm;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -66,11 +68,14 @@ class SuperuserTenantTests {
     @Test
     @DisplayName("realm_access.roles wird ausgewertet, fehlende Claims stoeren nicht")
     void realmRoleParsing() throws Exception {
-        assertTrue(JwtTokenService.hasRealmRole(
-                new JSONObject("{\"realm_access\":{\"roles\":[\"offline_access\",\"superuser\"]}}"), "superuser"));
-        assertFalse(JwtTokenService.hasRealmRole(
-                new JSONObject("{\"realm_access\":{\"roles\":[\"offline_access\"]}}"), "superuser"));
-        assertFalse(JwtTokenService.hasRealmRole(new JSONObject("{}"), "superuser"));
-        assertFalse(JwtTokenService.hasRealmRole(new JSONObject("{\"realm_access\":{}}"), "superuser"));
+        assertTrue(hasRealmRole(Map.of("roles", List.of("offline_access", "superuser"))));
+        assertFalse(hasRealmRole(Map.of("roles", List.of("offline_access"))));
+        assertFalse(hasRealmRole(Map.of()));
+        assertFalse(JwtTokenService.hasRealmRole(JWT.decode(JWT.create().sign(Algorithm.HMAC256("x"))), "superuser"));
+    }
+
+    private static boolean hasRealmRole(Map<String, Object> realmAccess) {
+        return JwtTokenService.hasRealmRole(JWT.decode(
+                JWT.create().withClaim("realm_access", realmAccess).sign(Algorithm.HMAC256("x"))), "superuser");
     }
 }

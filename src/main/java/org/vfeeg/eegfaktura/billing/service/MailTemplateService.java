@@ -1,7 +1,6 @@
 package org.vfeeg.eegfaktura.billing.service;
 
 import jakarta.mail.MessagingException;
-import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,11 +18,7 @@ import org.vfeeg.eegfaktura.billing.model.MailTemplateModels.SaveRequest;
 import org.vfeeg.eegfaktura.billing.model.MailTemplateModels.TestRequest;
 import org.vfeeg.eegfaktura.billing.model.MailTemplateModels.TestResult;
 import org.vfeeg.eegfaktura.billing.model.MailTemplateModels.ValidationError;
-import org.vfeeg.eegfaktura.billing.repos.BillingConfigRepository;
-import org.vfeeg.eegfaktura.billing.repos.BillingMailTemplateFileRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingMailTemplateRepository;
-import org.vfeeg.eegfaktura.billing.repos.BillingMasterdataRepository;
-import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
 import org.vfeeg.eegfaktura.billing.security.TenantContext;
 import org.vfeeg.eegfaktura.billing.util.AppProperties;
 import org.vfeeg.eegfaktura.billing.util.NotFoundException;
@@ -138,21 +133,19 @@ public class MailTemplateService {
 
     public MailTemplateService(MailTemplateCatalog catalog, MailHtmlPolicy mailHtmlPolicy,
                                MailTemplateRenderer renderer, BillingMailTemplateRepository templateRepository,
-                               BillingMailTemplateFileRepository fileRepository,
-                               FileDataRepository fileDataRepository,
-                               BillingMasterdataRepository billingMasterdataRepository,
-                               BillingConfigRepository billingConfigRepository, EmailService emailService,
-                               AppProperties appProperties, EntityManager entityManager) {
+                               EmailService emailService, AppProperties appProperties, MailTemplateFiles files,
+                               MailTemplateValidation validation, MailTemplateValues values,
+                               MailTemplateSending sending) {
         this.catalog = catalog;
         this.mailHtmlPolicy = mailHtmlPolicy;
         this.renderer = renderer;
         this.templateRepository = templateRepository;
         this.emailService = emailService;
         this.appProperties = appProperties;
-        this.files = new MailTemplateFiles(fileRepository, fileDataRepository, entityManager);
-        this.validation = new MailTemplateValidation(mailHtmlPolicy, renderer);
-        this.values = new MailTemplateValues(billingMasterdataRepository, billingConfigRepository);
-        this.sending = new MailTemplateSending(catalog, mailHtmlPolicy, renderer, templateRepository, files);
+        this.files = files;
+        this.validation = validation;
+        this.values = values;
+        this.sending = sending;
     }
 
     static String normalizeTenant(String tenant) {

@@ -1,5 +1,6 @@
 package org.vfeeg.eegfaktura.billing.service;
 
+import org.springframework.stereotype.Component;
 import org.vfeeg.eegfaktura.billing.model.MailTemplateModels.ValidationError;
 import org.vfeeg.eegfaktura.billing.service.MailTemplateService.Validated;
 import org.vfeeg.eegfaktura.billing.service.MailTemplateService.ValidationException;
@@ -16,6 +17,7 @@ import java.util.stream.Collectors;
  * Checks and sanitizes subject and text of a mail (section H): length, placeholders, blocks only on
  * the top level, link rules ({@link MailLinkRules}). A collaborator of {@link MailTemplateService}.
  */
+@Component
 class MailTemplateValidation {
 
     private final MailHtmlPolicy mailHtmlPolicy;

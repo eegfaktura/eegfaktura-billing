@@ -12,7 +12,7 @@ import java.util.UUID;
 /**
  * Startet den Rechen-Teil eines Abrechnungslaufs asynchron. Eigene Klasse,
  * damit der Spring-Proxy greift (@Async wirkt nicht bei Self-Invocation).
- * Der fruehere catch-all aus BillingService.doBilling lebt jetzt hier:
+ * Der fruehere catch-all aus BillingService.executeBillingRun lebt jetzt hier:
  * jede Exception aus der Berechnung fuehrt zu Status FAILED mit persistierter
  * fachlicher Fehlerzusammenfassung (keine Stacktraces im errorSummary).
  */

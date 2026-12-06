@@ -42,7 +42,7 @@ class MailLinkCasesTest {
         MailHtmlPolicy policy = new MailHtmlPolicy();
         MailLinkRules rules = new MailLinkRules(policy);
         MailTemplateCatalog catalog = new MailTemplateCatalog(policy);
-        MailTemplateService service = new MailTemplateService(catalog, policy, new MailTemplateRenderer(policy),
+        MailTemplateService service = MailTemplateServices.create(catalog, policy, new MailTemplateRenderer(policy),
                 mock(BillingMailTemplateRepository.class), mock(BillingMailTemplateFileRepository.class),
                 mock(FileDataRepository.class), mock(BillingMasterdataRepository.class),
                 mock(BillingConfigRepository.class), mock(EmailService.class), new AppProperties(),

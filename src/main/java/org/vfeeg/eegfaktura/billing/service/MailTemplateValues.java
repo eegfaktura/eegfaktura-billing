@@ -1,5 +1,6 @@
 package org.vfeeg.eegfaktura.billing.service;
 
+import org.springframework.stereotype.Component;
 import org.vfeeg.eegfaktura.billing.domain.BillingConfig;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentType;
@@ -22,6 +23,7 @@ import java.util.stream.Stream;
  * The placeholder values of a mail (from a billing document, or sample data for preview and test
  * mail) and the address of a test mail. A collaborator of {@link MailTemplateService}.
  */
+@Component
 class MailTemplateValues {
 
     private final BillingMasterdataRepository billingMasterdataRepository;

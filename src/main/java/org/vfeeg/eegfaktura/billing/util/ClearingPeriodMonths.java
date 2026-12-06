@@ -27,18 +27,12 @@ public final class ClearingPeriodMonths {
         if (matcher == null || !matcher.matches()) {
             return Optional.empty();
         }
-        int year = Integer.parseInt(matcher.group(2));
-        int period = matcher.group(3) == null ? 0 : Integer.parseInt(matcher.group(3));
-        return switch (matcher.group(1)) {
-            case "Y" -> months(year, 1, 12);
-            case "YH" -> period >= 1 && period <= 2 ? months(year, period * 6 - 5, period * 6) : Optional.empty();
-            case "YQ" -> period >= 1 && period <= 4 ? months(year, period * 3 - 2, period * 3) : Optional.empty();
-            default -> period >= 1 && period <= 12 ? months(year, period, period) : Optional.empty();
-        };
-    }
-
-    private static Optional<ClearingPeriodMonths> months(int year, int firstMonth, int lastMonth) {
-        return Optional.of(new ClearingPeriodMonths(year * 12 + firstMonth, year * 12 + lastMonth));
+        // "05" is the month 5; a number out of 1-12 is no period
+        int number = matcher.group(3) == null ? 0 : Integer.parseInt(matcher.group(3));
+        return ClearingPeriodIdentifierTool.months(matcher.group(1), Integer.parseInt(matcher.group(2)),
+                number >= 1 && number <= 12 ? number : 0).map(period -> new ClearingPeriodMonths(
+                period.start().getYear() * 12 + period.start().getMonthValue(),
+                period.end().getYear() * 12 + period.end().getMonthValue()));
     }
 
     public boolean overlaps(ClearingPeriodMonths other) {

@@ -1,8 +1,6 @@
 package org.vfeeg.eegfaktura.billing.model;
 
-import jakarta.persistence.Column;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
