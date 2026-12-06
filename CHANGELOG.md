@@ -8,6 +8,8 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+## [1.16.0] – 2026-12-06
+
 ### Changed
 - **Full-code review December 2026** (CQ 261205-mm3-2, -4, -6, -7, -8, -9, -11 to -19, -21; tracking billing 261205-mm3): unused code removed (service and repository methods, an unused mail overload and image branch, REST code in comments, unused imports, unused report parameters and fields, dead configuration keys and HELP.md); the XLSX export built from column lists; the item builders share their line-break, VAT and item helpers; the clearing-period parsing sits in one place (`ClearingPeriodIdentifierTool.parse`); the compiled default report is built once; the mail template collaborators are Spring beans; `JwtTokenService` builds the verifier once (again when the key file changes) and reads the claims from the verified token, so `org.json` leaves the application (test scope only); `BillingService.doBilling` moves into the test support; the integration tests share one Postgres container (`postgres:15.19-alpine`, pinned by digest) and one Spring context; three disabled tests of closed known errors run again. The accept/reject decisions of the token check are unchanged (pinned by new tests). Documents, exports (PDF pixel hash and XLSX parts compared before and after), mails, REST answers and the database schema are unchanged.
 - **Code-quality review December 2026** (CQ 261205-mm1-1, -3 to -13; tracking billing 261205-mm1): one classifier for
