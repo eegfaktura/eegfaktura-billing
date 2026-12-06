@@ -84,8 +84,7 @@ class BillingDocumentXlsxGoldenTests {
             assertThat(names(actual), is(names(expected)));
             for (String name : names(expected)) {
                 if (!name.equals("docProps/core.xml")) {
-                    assertThat(name, new String(actual.getInputStream(actual.getEntry(name)).readAllBytes(), UTF_8),
-                            is(new String(expected.getInputStream(expected.getEntry(name)).readAllBytes(), UTF_8)));
+                    assertThat(name, text(actual, name), is(text(expected, name)));
                 }
             }
         }
@@ -96,6 +95,12 @@ class BillingDocumentXlsxGoldenTests {
         file.toFile().deleteOnExit();
         Files.write(file, content);
         return new ZipFile(file.toFile());
+    }
+
+    // POI writes the XML header of docProps/app.xml with the platform line separator, so the golden file made on
+    // Windows has CRLF there and the export in CI LF (billing 261206-mm1). Only the line separator is normalised.
+    private static String text(ZipFile zip, String name) throws Exception {
+        return new String(zip.getInputStream(zip.getEntry(name)).readAllBytes(), UTF_8).replace("\r\n", "\n");
     }
 
     private static List<String> names(ZipFile zip) {
