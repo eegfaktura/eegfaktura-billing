@@ -34,7 +34,7 @@ this changelog highlights the changes relevant for overview and operations.
 
 ### Fixed
 
-- **A participant fee whose name starts with „Zählpunktgebühr“ is no longer counted as a metering point fee** (tracking billing 261205-mm2): the stored item type now decides the kind of a document item before the text; only items without item type (written before V1_18) keep the text rule. Visible in the participant amounts, the PDF and the export, only for participant fees with such a name.
+- **A participant fee whose name starts with „Zählpunktgebühr“ is no longer counted as a metering point fee** (tracking billing 261205-mm2): the stored item type now decides the kind of a document item before the text; only items without item type (written before V1_18) keep the text rule. Visible only in the participant amounts (REST/overview), only for participant fees with such a name; PDF and export unchanged. The participant amounts are recalculated from the stored items on every read, so past runs show such a fee as a participant fee too.
 
 ### Security
 

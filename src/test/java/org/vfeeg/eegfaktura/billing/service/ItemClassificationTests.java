@@ -22,7 +22,8 @@ import static org.vfeeg.eegfaktura.billing.domain.MeteringPointType.PRODUCER;
 /**
  * What kind of item is it: the answer of every output (kWh in PDF and export, fee row in the PDF block, bucket of
  * the participant amounts) for each item variant written by a version of billing, with and without item type.
- * Pinned before the classification moved into one place (CQ 261205-mm1-1); the results must not change.
+ * Pinned before the classification moved into one place (CQ 261205-mm1-1); the results must not change,
+ * except the participant fee named like the metering-point fee, changed with 261205-mm2.
  */
 class ItemClassificationTests {
 
@@ -97,6 +98,9 @@ class ItemClassificationTests {
         // not written by any version: a meter type and the fee text
         assertEquals("- | fee row | metering point fee", outputs(item(null, MP, CONSUMER, FEE_TEXT)));
         assertEquals("- | - | participant fee", outputs(item(null, null, null, "Mitgliedsbeitrag")));
+        // a legacy participant fee named Zählpunktgebühr… stays a metering point fee (known limit)
+        assertEquals("- | - | metering point fee", outputs(item(null, null, null,
+                BillingService.ZAEHLPUNKTGEBUEHR_TEXT + " Pauschale")));
     }
 
     /**
@@ -106,13 +110,6 @@ class ItemClassificationTests {
     @Test
     void participantFeeNamedLikeTheMeteringPointFee() {
         assertEquals("- | - | participant fee", outputs(item(PARTICIPANT_FEE, null, null,
-                BillingService.ZAEHLPUNKTGEBUEHR_TEXT + " Pauschale")));
-    }
-
-    /** Items without item type (before V1_18) keep the text rule. */
-    @Test
-    void itemWithoutTypeNamedLikeTheMeteringPointFeeStaysMeteringPointFee() {
-        assertEquals("- | - | metering point fee", outputs(item(null, null, null,
                 BillingService.ZAEHLPUNKTGEBUEHR_TEXT + " Pauschale")));
     }
 }

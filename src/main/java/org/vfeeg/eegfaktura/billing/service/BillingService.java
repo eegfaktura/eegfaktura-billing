@@ -907,8 +907,9 @@ public class BillingService {
      * The kind of an item, for every output (PDF, export, participant amounts): its stored item type decides. Only
      * for items without one (written before V1_18 or by an older image) a metering point fee by its text, an energy
      * item by its metering point, else the participant fee. A participant fee the community names „Zählpunktgebühr…“
-     * stays a participant fee (CQ 261205-mm2). The joining-fee history in SQL
-     * ({@code BillingDocumentRepository.findEnergyBilledParticipants}) is not part of this method.
+     * stays a participant fee (CQ 261205-mm2). The joining-fee history applies the same
+     * rule in SQL ({@code BillingDocumentRepository.findEnergyBilledParticipants}): type first, text only for items
+     * without a type.
      */
     public static BillingDocumentItemType itemKind(BillingDocumentItem item) {
         if (item.getItemType() != null) {
