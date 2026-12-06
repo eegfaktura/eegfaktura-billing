@@ -1,6 +1,5 @@
 package org.vfeeg.eegfaktura.billing.service;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentItem;
@@ -101,14 +100,19 @@ class ItemClassificationTests {
     }
 
     /**
-     * A participant fee whose name (chosen by the community) starts with „Zählpunktgebühr“ counts as metering
-     * point fee in the participant amounts, as the joining fee did before platform#260. Changing it changes the
-     * participant amounts - decision pending.
+     * A participant fee whose name (chosen by the community) starts with „Zählpunktgebühr“ stays a participant fee:
+     * the stored item type decides before the text (CQ 261205-mm2).
      */
-    @Disabled("known error, decision pending (CQ 261205-mm1-1): participant fee named like the metering point fee")
     @Test
     void participantFeeNamedLikeTheMeteringPointFee() {
         assertEquals("- | - | participant fee", outputs(item(PARTICIPANT_FEE, null, null,
+                BillingService.ZAEHLPUNKTGEBUEHR_TEXT + " Pauschale")));
+    }
+
+    /** Items without item type (before V1_18) keep the text rule. */
+    @Test
+    void itemWithoutTypeNamedLikeTheMeteringPointFeeStaysMeteringPointFee() {
+        assertEquals("- | - | metering point fee", outputs(item(null, null, null,
                 BillingService.ZAEHLPUNKTGEBUEHR_TEXT + " Pauschale")));
     }
 }

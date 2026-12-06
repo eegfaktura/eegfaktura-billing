@@ -904,22 +904,18 @@ public class BillingService {
     }
 
     /**
-     * The kind of an item, for every output (PDF, export, participant amounts): its item type; for items without
-     * one (written before V1_18 or by an older image) a metering point fee by its text, an energy item by its
-     * metering point, else the participant fee. The text decides before the type except for the joining fee, whose
-     * text the community chooses (platform#260): a participant fee named „Zählpunktgebühr…“ counts as metering
-     * point fee, as before (decision pending, CQ 261205-mm1-1). The joining-fee history keeps the same rule in SQL
-     * ({@code BillingDocumentRepository.findEnergyBilledParticipants}).
+     * The kind of an item, for every output (PDF, export, participant amounts): its stored item type decides. Only
+     * for items without one (written before V1_18 or by an older image) a metering point fee by its text, an energy
+     * item by its metering point, else the participant fee. A participant fee the community names „Zählpunktgebühr…“
+     * stays a participant fee (CQ 261205-mm2). The joining-fee history in SQL
+     * ({@code BillingDocumentRepository.findEnergyBilledParticipants}) is not part of this method.
      */
     public static BillingDocumentItemType itemKind(BillingDocumentItem item) {
-        if (item.getItemType() == BillingDocumentItemType.JOINING_FEE) {
-            return BillingDocumentItemType.JOINING_FEE;
+        if (item.getItemType() != null) {
+            return item.getItemType();
         }
         if (item.getText() != null && item.getText().startsWith(ZAEHLPUNKTGEBUEHR_TEXT)) {
             return BillingDocumentItemType.METERING_POINT_FEE;
-        }
-        if (item.getItemType() != null) {
-            return item.getItemType();
         }
         return item.getMeteringPointId() != null ? BillingDocumentItemType.ENERGY
                 : BillingDocumentItemType.PARTICIPANT_FEE;

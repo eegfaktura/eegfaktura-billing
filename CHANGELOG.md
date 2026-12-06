@@ -32,6 +32,10 @@ this changelog highlights the changes relevant for overview and operations.
   FAILED run that had fallen back was re-sent successfully with the EEG's own text, the column still says true). The
   column can stay.
 
+### Fixed
+
+- **A participant fee whose name starts with „Zählpunktgebühr“ is no longer counted as a metering point fee** (tracking billing 261205-mm2): the stored item type now decides the kind of a document item before the text; only items without item type (written before V1_18) keep the text rule. Visible in the participant amounts, the PDF and the export, only for participant fees with such a name.
+
 ### Security
 
 - **Token check** (tracking billing 261205-mm4): security relevant — details not published.
