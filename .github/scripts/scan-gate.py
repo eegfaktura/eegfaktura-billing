@@ -16,7 +16,7 @@ and annotated as warnings, never hidden.
 Prints a Markdown table (also appended to $GITHUB_STEP_SUMMARY) and one ::error:: (failing) or
 ::warning:: (reported only) line per finding. Exit 0 = pass, 1 = failing findings, 2 = unreadable
 report or bad $SCAN_FAIL_ON (never counted as clean).
-Python standard library only; synced from eegfaktura-dev scripts/dev/ci/ (do not edit the copies).
+Python standard library only; synced from eegfaktura-testbench tools/ci/ by `./dev ci sync` (do not edit the copies).
 """
 import json
 import os

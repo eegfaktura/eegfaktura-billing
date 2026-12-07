@@ -236,13 +236,31 @@ jobs:
         if: hashFiles('head/build.sbt') != ''
         uses: sbt/setup-sbt@6158cb0903b8ceeae04f830055f3155e1b6a5ad7 # v1.5.11
 
+      # sbt itself and the build's plugins come from the repository's own sbt cache, restored only: this job runs the
+      # pull request's build code, so it never saves one. The key never exists; the restore keys take the newest cache
+      # of the PR checks (sbt-test-, eda-xp) or of the image build (sbt-, rolling-release.yml), whose path list this
+      # must match (the cache version is derived from it). Without it every run fetched sbt from Maven Central and
+      # got HTTP 429 (eda-xp, 2026-12-06).
+      - name: Restore the sbt cache
+        if: hashFiles('head/build.sbt') != ''
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.sbt
+            ~/.ivy2/cache
+            ~/.cache/coursier
+          key: scan-sbt-${{ runner.os }}
+          restore-keys: |
+            sbt-test-${{ runner.os }}-
+            sbt-${{ runner.os }}-
+
       # Only the poms are cached; the key follows the head's build files, older caches are a start.
       - name: Cache the resolved poms
         if: hashFiles('head/build.sbt', 'head/pom.xml') != ''
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ~/.m2/repository
-          key: scan-m2-${{ hashFiles('head/pom.xml', 'head/build.sbt', 'head/project/*.sbt') }}
+          key: scan-m2-${{ hashFiles('head/pom.xml', 'head/build.sbt', 'head/project/*.sbt', 'head/project/build.properties', 'head/project/*.scala') }}
           restore-keys: scan-m2-
 
       - name: Install Maven
