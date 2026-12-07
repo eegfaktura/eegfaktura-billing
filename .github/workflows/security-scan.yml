@@ -29,18 +29,17 @@
 # scan-misconfigurations (Trivy JSON without code lines) and scan-secrets-summary (outcomes and
 # counts only — nothing of a secret finding is kept).
 #
-# Identical in every eegfaktura legacy repository — synced from the workspace, do not edit a copy.
+# Identical in every eegfaktura legacy repository — synced from eegfaktura-testbench tools/ci/ by `./dev ci sync`,
+# do not edit a copy.
 
 name: Security Scan
 
+# No paths-ignore: a commit that changes only the CHANGELOG is scanned too, or a secret in it would never be
+# (the push range starts after it). Release commits skip the image build in rolling-release.yml (platform#239).
 on:
   pull_request:
-    # a commit that only changes the CHANGELOG (release PR) runs no checks (platform#239); schedules still run
-    paths-ignore: ['CHANGELOG.md']
   push:
     branches: [master, main]
-    # a commit that only changes the CHANGELOG (release PR) runs no checks (platform#239); schedules still run
-    paths-ignore: ['CHANGELOG.md']
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
@@ -182,6 +181,7 @@ jobs:
         if: always()
         env:
           EVENT: ${{ github.event_name }}
+          RANGE: ${{ steps.range.outcome }}
           SKIP: ${{ steps.range.outputs.skip }}
           LOG_OPTS: ${{ steps.range.outputs.log_opts }}
           GITLEAKS: ${{ steps.gitleaks.outcome }}
@@ -189,9 +189,9 @@ jobs:
         run: |
           changed=0
           if [ -f "$RUNNER_TEMP/changed.txt" ]; then changed="$(tr -cd '\0' < "$RUNNER_TEMP/changed.txt" | wc -c)"; fi
-          jq -n --arg event "$EVENT" --arg skip "$SKIP" --arg commits "$LOG_OPTS" \
-            --argjson changed_files "$changed" --arg gitleaks "${GITLEAKS:-not run}" --arg trivy "${TRIVY:-not run}" \
-            '{event: $event, skipped: ($skip == "true"), commits: $commits, changed_files: $changed_files,
+          jq -n --arg event "$EVENT" --arg range "$RANGE" --arg skip "$SKIP" --arg commits "$LOG_OPTS" \
+            --argjson changed_files "$changed" --arg gitleaks "$GITLEAKS" --arg trivy "$TRIVY" \
+            '{event: $event, range: $range, skipped: ($skip == "true"), commits: $commits, changed_files: $changed_files,
               gitleaks: $gitleaks, trivy_secret: $trivy}' > "$RUNNER_TEMP/secrets-summary.json"
           cat "$RUNNER_TEMP/secrets-summary.json"
 
@@ -236,13 +236,31 @@ jobs:
         if: hashFiles('head/build.sbt') != ''
         uses: sbt/setup-sbt@6158cb0903b8ceeae04f830055f3155e1b6a5ad7 # v1.5.11
 
+      # sbt itself and the build's plugins come from the repository's own sbt cache, restored only: this job runs the
+      # pull request's build code, so it never saves one. The key never exists; the restore keys take the newest sbt-test-
+      # cache (test.yml, eda-xp), else the newest sbt- cache (rolling-release.yml), whose path list this must match (the
+      # cache version is derived from it). Without it every run fetched sbt from Maven Central and
+      # got HTTP 429 (eda-xp, 2026-12-06).
+      - name: Restore the sbt cache
+        if: hashFiles('head/build.sbt') != ''
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.sbt
+            ~/.ivy2/cache
+            ~/.cache/coursier
+          key: scan-sbt-${{ runner.os }}
+          restore-keys: |
+            sbt-test-${{ runner.os }}-
+            sbt-${{ runner.os }}-
+
       # Only the poms are cached; the key follows the head's build files, older caches are a start.
       - name: Cache the resolved poms
         if: hashFiles('head/build.sbt', 'head/pom.xml') != ''
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ~/.m2/repository
-          key: scan-m2-${{ hashFiles('head/pom.xml', 'head/build.sbt', 'head/project/*.sbt') }}
+          key: scan-m2-${{ hashFiles('head/pom.xml', 'head/build.sbt', 'head/project/**.sbt', 'head/project/build.properties', 'head/project/**.scala') }}
           restore-keys: scan-m2-
 
       - name: Install Maven
@@ -448,8 +466,8 @@ jobs:
         run: python3 "$SCAN_GATE" trivy-config "$RUNNER_TEMP/head-config.json" ${BASE_SHA:+"$RUNNER_TEMP/base-config.json"}
 
       # Artifact for the CI report collector. The JSON holds the offending code lines (see above),
-      # so only what the gate shows is kept: rule, severity, file and line numbers — no code, no
-      # message (it can quote the line).
+      # so only what the gate shows is kept: file, rule texts, severity and line numbers — no code, no
+      # cause message (it can quote the line), no scan metadata (author, commit message).
       - name: Strip the code from the scan results
         if: always()
         run: |
@@ -457,10 +475,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/scan-results"
           for d in head base; do
             [ -f "$RUNNER_TEMP/$d-config.json" ] || continue
-            jq '.Results |= (. // [] | map(.Misconfigurations |= (. // [] | map({Type, ID, AVDID, Title,
+            jq '{Results: [.Results[]? | {Target, Misconfigurations: [.Misconfigurations[]? | {Type, ID, AVDID, Title,
                   Description, Resolution, Severity, Status, PrimaryURL,
-                  StartLine: .CauseMetadata.StartLine, EndLine: .CauseMetadata.EndLine}))))' \
-              "$RUNNER_TEMP/$d-config.json" > "$RUNNER_TEMP/scan-results/$d-config.json"
+                  CauseMetadata: (.CauseMetadata // {} | {StartLine, EndLine})}]}]}' \
+              "$RUNNER_TEMP/$d-config.json" > "$RUNNER_TEMP/scan-results/$d-config.json" \
+              || { rm -f "$RUNNER_TEMP/scan-results/$d-config.json"; echo "::warning::$d-config.json is no valid Trivy JSON, not kept"; }
           done
 
       - name: Keep the scan results
