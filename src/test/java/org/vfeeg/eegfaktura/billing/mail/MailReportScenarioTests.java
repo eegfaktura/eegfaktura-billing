@@ -150,19 +150,7 @@ class MailReportScenarioTests extends ConcurrencyAndMailBase {
     @Test
     void atMostTwentyReportsNewestFirst() {
         for (int i = 1; i <= 21; i++) {
-            BillingRun run = new BillingRun();
-            run.setTenantId(tenant);
-            run.setClearingPeriodType(PERIOD_TYPE);
-            run.setClearingPeriodIdentifier("Abr_YM-2020-" + i);
-            run.setRunStatus(BillingRunStatus.DONE);
-            run.setMailStatus("SENT");
-            run.setMailStatusDateTime(LocalDateTime.of(2026, 1, 1, 0, 0).plusDays(i));
-            runRepository.save(run);
-            BillingDocument document = new BillingDocument();
-            document.setTenantId(tenant);
-            document.setBillingRun(run);
-            document.setMailOutcome(MailOutcome.HANDED_OVER);
-            documentRepository.save(document);
+            mailedRun("Abr_YM-2020-" + i, "SENT", LocalDateTime.of(2026, 1, 1, 0, 0).plusDays(i));
         }
 
         List<MailReportDTO> reports = billingRunService.findMailReports(tenant);
@@ -171,6 +159,37 @@ class MailReportScenarioTests extends ConcurrencyAndMailBase {
         assertThat(reports.get(0).clearingPeriodIdentifier(), is("Abr_YM-2020-21"));
         assertThat(reports.get(19).clearingPeriodIdentifier(), is("Abr_YM-2020-2"));
         assertThat(reports.get(0).domainCheck(), is(nullValue()));
+    }
+
+    /** A first send in progress has no mail time yet: it stays at the top of the list, not past the 20th place. */
+    @Test
+    void aFirstSendInProgressIsListedFirst() {
+        for (int i = 1; i <= 20; i++) {
+            mailedRun("Abr_YM-2020-" + i, "SENT", LocalDateTime.of(2026, 1, 1, 0, 0).plusDays(i));
+        }
+        mailedRun("Abr_YM-2021-1", "IN PROGRESS", null);
+
+        List<MailReportDTO> reports = billingRunService.findMailReports(tenant);
+
+        assertThat(reports, hasSize(20));
+        assertThat(reports.get(0).clearingPeriodIdentifier(), is("Abr_YM-2021-1"));
+        assertThat(reports.get(0).mailStatus(), is("IN PROGRESS"));
+    }
+
+    private void mailedRun(String identifier, String mailStatus, LocalDateTime mailStatusDateTime) {
+        BillingRun run = new BillingRun();
+        run.setTenantId(tenant);
+        run.setClearingPeriodType(PERIOD_TYPE);
+        run.setClearingPeriodIdentifier(identifier);
+        run.setRunStatus(BillingRunStatus.DONE);
+        run.setMailStatus(mailStatus);
+        run.setMailStatusDateTime(mailStatusDateTime);
+        runRepository.save(run);
+        BillingDocument document = new BillingDocument();
+        document.setTenantId(tenant);
+        document.setBillingRun(run);
+        document.setMailOutcome(MailOutcome.HANDED_OVER);
+        documentRepository.save(document);
     }
 
     private static MailReportDTO.Problem problem(MailReportDTO report, String outcome) {

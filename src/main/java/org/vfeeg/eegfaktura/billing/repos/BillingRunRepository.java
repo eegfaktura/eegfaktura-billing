@@ -36,7 +36,7 @@ public interface BillingRunRepository extends JpaRepository<BillingRun, UUID> {
      */
     @Query("select b from BillingRun b where upper(b.tenantId) = upper(:tenantId)"
             + " and exists (select d.id from BillingDocument d where d.billingRun = b and d.mailOutcome is not null)"
-            + " order by b.mailStatusDateTime desc nulls last, b.dateCreated desc")
+            + " order by b.mailStatusDateTime desc nulls first, b.dateCreated desc")
     List<BillingRun> findMailReportRuns(@Param("tenantId") String tenantId, Pageable pageable);
 
     List<BillingRun> findByTenantIdAndClearingPeriodTypeAndClearingPeriodIdentifier(String tenantId,
