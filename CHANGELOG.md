@@ -8,6 +8,8 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+## [1.17.0] – 2026-12-12
+
 ### Added
 - **Send report, stage 1** (platform#252): every mail run now stores the outcome per document
   (`billing_document.mail_outcome` = `HANDED_OVER`, `INVALID_ADDRESS`, `NO_MAIL_DOMAIN` or `FAILED`, with
