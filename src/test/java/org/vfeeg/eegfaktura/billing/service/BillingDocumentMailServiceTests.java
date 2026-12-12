@@ -41,6 +41,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -697,6 +699,27 @@ class BillingDocumentMailServiceTests {
         assertThrows(OutOfMemoryError.class, () -> service.sendAllBillingDocuments(RUN_ID));
 
         assertThat(savedStatuses, contains("claim:IN PROGRESS", "save:FAILED"));
+    }
+
+    /** The DNS budget is used up, then an Error escapes the loop: the aborted run stores UNAVAILABLE, not the start mode. */
+    @Test
+    void anAbortedRunAfterTheDnsBudgetStoresTheFinalDomainCheckMode() throws Exception {
+        AtomicLong nanos = new AtomicLong();
+        service = new BillingDocumentMailService(emailService, billingDocumentFileRepository, fileDataRepository,
+                new AppProperties(), billingRunRepository, billingDocumentRepository, mailTemplateService,
+                billingConfigRepository, new MailDomainChecker(domain -> {
+                    nanos.addAndGet(TimeUnit.SECONDS.toNanos(20));
+                    return MailDomainResolver.Answer.MX;
+                }, new AppProperties(), nanos::get));
+        BillingDocument anna = document("anna@a.example;anna@b.example", "Anna Muster", "001");
+        BillingDocument bert = document("bert@c.example", "Bert Beispiel", "002");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert));
+        when(emailService.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString(), anyList(), anyMap()))
+                .thenReturn(List.of()).thenThrow(new OutOfMemoryError("heap"));
+
+        assertThrows(OutOfMemoryError.class, () -> service.sendAllBillingDocuments(RUN_ID));
+
+        assertThat(run.getMailDomainCheck(), is(MailDomainCheck.UNAVAILABLE));
     }
 
     /** F7: when the status cannot be written at all the original error reaches the caller. */

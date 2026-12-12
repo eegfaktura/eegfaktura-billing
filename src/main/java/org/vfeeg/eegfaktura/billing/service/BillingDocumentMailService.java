@@ -285,6 +285,7 @@ public class BillingDocumentMailService {
         int sent = 0;
         boolean nothingToSend = false;
         boolean templateFallbackNoted = false;
+        MailDomainChecker.Run domains = null;
         try {
             List<BillingDocument> billingDocuments = billingDocumentRepository.findByBillingRunId(billingRunId);
             nothingToSend = billingDocuments.isEmpty();
@@ -298,8 +299,7 @@ public class BillingDocumentMailService {
             boolean ccToEeg = billingConfigRepository.findFirstByTenantIdIgnoreCase(billingRun.getTenantId())
                     .map(BillingConfig::isCcToEeg).orElse(false);
             // one DNS question per domain and run; the self-test decides whether the check counts in this run
-            MailDomainChecker.Run domains = mailDomainChecker.begin();
-            billingRun.setMailDomainCheck(domains.mode());
+            domains = mailDomainChecker.begin();
             for(BillingDocument billingDocument : billingDocuments) {
                 Outcome outcome;
                 try {
@@ -348,6 +348,9 @@ public class BillingDocumentMailService {
         } catch (RuntimeException | Error e) {
             sendProtocolStringBuilder.append(ABORTED_NOTE);
             try {
+                if (domains != null) {
+                    billingRun.setMailDomainCheck(domains.mode());
+                }
                 finishMailRun(billingRun, sent > 0 || nothingToSend, templateFallbackNoted, sendProtocolStringBuilder);
             } catch (RuntimeException statusNotSaved) {
                 e.addSuppressed(statusNotSaved);
