@@ -8,6 +8,8 @@ import org.vfeeg.eegfaktura.billing.util.AppProperties;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -89,5 +91,61 @@ class MailDomainCheckerTests {
         assertThat(JndiMailDomainResolver.isNullMx(" 0   . "), is(true));
         assertThat(JndiMailDomainResolver.isNullMx("10 mx.example.org."), is(false));
         assertThat(JndiMailDomainResolver.isNullMx("0 mail.example"), is(false));
+    }
+
+    /** Every lookup costs 20 s on the fake clock; budget 30 s: the third domain is not asked any more. */
+    @Test
+    void usedUpDnsTimeBudgetStopsTheCheckForTheRestOfTheRun() {
+        AtomicLong nanos = new AtomicLong();
+        properties.setMailDomainCheckBudgetSeconds(30);
+        var checker = new MailDomainChecker(domain -> {
+            asked.add(domain);
+            nanos.addAndGet(TimeUnit.SECONDS.toNanos(20));
+            return domain.equals("tot.example") ? Answer.NO_MAIL : Answer.MX;
+        }, properties, nanos::get);
+        var run = checker.begin(); // the self-test is not part of the budget
+        asked.clear();
+
+        assertThat(run.acceptsMail("a@tot.example"), is(false));
+        assertThat(run.acceptsMail("b@gmx.at"), is(true));
+        assertThat(run.mode(), is(MailDomainCheck.CHECKED));
+        assertThat(run.acceptsMail("c@langsam.example"), is(true)); // 40 s used: not asked, counts as accepting
+        assertThat(run.mode(), is(MailDomainCheck.UNAVAILABLE));
+        assertThat(run.acceptsMail("d@other.example"), is(true));
+        assertThat(asked, contains("tot.example", "gmx.at"));
+        // an answer received before stays valid
+        assertThat(run.acceptsMail("e@tot.example"), is(false));
+    }
+
+    @Test
+    void budgetZeroAsksNoDomain() {
+        properties.setMailDomainCheckBudgetSeconds(0);
+        var checker = new MailDomainChecker(domain -> {
+            asked.add(domain);
+            return Answer.MX;
+        }, properties, () -> 0L);
+        var run = checker.begin();
+        asked.clear();
+
+        assertThat(run.acceptsMail("a@tot.example"), is(true));
+        assertThat(asked, is(List.of()));
+        assertThat(run.mode(), is(MailDomainCheck.UNAVAILABLE));
+    }
+
+    @Test
+    void aRunWithinItsBudgetStaysChecked() {
+        AtomicLong nanos = new AtomicLong();
+        properties.setMailDomainCheckBudgetSeconds(60); // 4 lookups of 10 s stay within it
+        var checker = new MailDomainChecker(domain -> {
+            nanos.addAndGet(TimeUnit.SECONDS.toNanos(10));
+            return Answer.MX;
+        }, properties, nanos::get);
+        var run = checker.begin();
+
+        for (String domain : List.of("a.example", "b.example", "c.example", "d.example")) {
+            run.acceptsMail("x@" + domain);
+        }
+
+        assertThat(run.mode(), is(MailDomainCheck.CHECKED));
     }
 }

@@ -55,6 +55,20 @@ this changelog highlights the changes relevant for overview and operations.
 - **CI: only the full test suite saves the Maven cache.** The unit and the full job shared setup-java's Maven cache,
   and the job that finished first saved it; when that was the unit job the plugins only `mvn verify` needs were
   missing (15 MB) and every full run fetched them again from Maven Central. The unit job now only restores the cache.
+- **Send report: follow-ups of stage 1** (platform#306; response of `GET /api/billingRuns/tenant/{tenantId}/mailReports`
+  unchanged, no contract change):
+  - the report is read with a grouped count per run and outcome plus a query for the problem rows only, no longer by
+    loading every document of the last 20 runs;
+  - **DNS time budget per mail run** (`BILLING_MAIL_DOMAIN_CHECK_BUDGET_SECONDS`, default 30): once the summed lookup
+    time of a run has reached it, the remaining domains are not asked (they count as accepting mail), answers already
+    received stay valid, and the run is stored as `UNAVAILABLE` ("Domain-Prüfung nicht möglich" in the web). 0 = no
+    lookups; a run can exceed the budget by at most one lookup;
+  - the mail run no longer steers its flow with an exception for "not sent" (outcomes, protocol text and stored values
+    unchanged);
+  - a send failure with the SMTP error nested in another exception logs that SMTP error (type and message, address
+    masked as before) instead of the outer exception;
+  - an invalid address part that is in the member's and in the EEG's address is named once in the detail and in the
+    run protocol.
 
 ## [1.16.0] – 2026-12-06
 

@@ -88,16 +88,6 @@ public class BillingDocumentMailService {
     private record Outcome(MailOutcome outcome, String detail) {
     }
 
-    /** A mail that was not handed over because of its addresses; carries the outcome, no address in the message. */
-    private static final class MailNotSentException extends RuntimeException {
-        private final transient Outcome outcome;
-
-        MailNotSentException(MailOutcome outcome, String detail) {
-            super("Mail not sent: " + outcome);
-            this.outcome = new Outcome(outcome, detail);
-        }
-    }
-
     /**
      * What createAndSendMail reports to its caller: address parts that did not go out, and why. The parts
      * of the EEG's copy (cc) are kept apart: they belong to the run protocol only, not to the member's outcome.
@@ -117,10 +107,11 @@ public class BillingDocumentMailService {
             return concat(noMailDomain, ccNoMailDomain);
         }
 
+        /** Both lists in order, every part once (the same part may be in the member's and in the EEG's address). */
         private static List<String> concat(List<String> first, List<String> second) {
             List<String> all = new ArrayList<>(first);
             all.addAll(second);
-            return all;
+            return all.stream().distinct().toList();
         }
 
         String detail() {
@@ -128,8 +119,8 @@ public class BillingDocumentMailService {
                 return null;
             }
             List<String> parts = new ArrayList<>();
-            invalid.forEach(part -> parts.add(part + " (ungültig)"));
-            noMailDomain.forEach(part -> parts.add(part + " (" + NO_MAIL_DOMAIN_TEXT + ")"));
+            invalid.stream().distinct().forEach(part -> parts.add(part + " (ungültig)"));
+            noMailDomain.stream().distinct().forEach(part -> parts.add(part + " (" + NO_MAIL_DOMAIN_TEXT + ")"));
             return "nicht versendet an: " + String.join(", ", parts);
         }
     }
@@ -138,10 +129,13 @@ public class BillingDocumentMailService {
      * Sends one document. Subject and text come from the EEG's mail text (or the default), with the
      * placeholder values escaped; the document PDF is always attached. Reports in the dispatch which address
      * parts were left out and whether the stored text could not be rendered and the default was sent instead.
-     * Throws {@link MailNotSentException} (outcome, no address) when no deliverable recipient address is left.
+     * Returns the outcome: NO_MAIL_DOMAIN (nothing sent, the detail lists the addresses without mail domain) or
+     * INVALID_ADDRESS (nothing sent, no address in the detail) when no deliverable recipient address is left, else
+     * HANDED_OVER with the detail of the parts left out. Throws only
+     * for real failures.
      */
-    private void createAndSendMail(BillingDocument billingDocument, MailTemplateService.Prepared prepared,
-                                   boolean ccToEeg, MailDomainChecker.Run domains, Dispatch dispatch) {
+    private Outcome createAndSendMail(BillingDocument billingDocument, MailTemplateService.Prepared prepared,
+                                      boolean ccToEeg, MailDomainChecker.Run domains, Dispatch dispatch) {
 
         try {
             // addresses first: nothing is built for a member without a deliverable address
@@ -149,10 +143,10 @@ public class BillingDocumentMailService {
             if (EmailAddressUtil.normalize(to).stream().noneMatch(EmailAddressUtil::isValid)) {
                 boolean anyValid = EmailAddressUtil.normalize(billingDocument.getRecipientEmail()).stream()
                         .anyMatch(EmailAddressUtil::isValid);
-                throw anyValid
-                        ? new MailNotSentException(MailOutcome.NO_MAIL_DOMAIN, NO_MAIL_DOMAIN_TEXT + " - Tippfehler? ("
-                                + String.join(", ", dispatch.noMailDomain) + ")")
-                        : new MailNotSentException(MailOutcome.INVALID_ADDRESS, "Keine gültige Empfängeradresse");
+                return anyValid
+                        ? new Outcome(MailOutcome.NO_MAIL_DOMAIN, NO_MAIL_DOMAIN_TEXT + " - Tippfehler? ("
+                                + String.join(", ", dispatch.noMailDomain.stream().distinct().toList()) + ")")
+                        : new Outcome(MailOutcome.INVALID_ADDRESS, "Keine gültige Empfängeradresse");
             }
             // the EEG's copy only when it switched it on (platform#252); the address on the document stays (PDF)
             String cc = ccToEeg ? deliverable(billingDocument.getIssuerMail(), domains, dispatch.ccNoMailDomain) : null;
@@ -199,8 +193,7 @@ public class BillingDocumentMailService {
                 // sendEmail reports the parts of to and cc together
                 (toParts.contains(rejected) ? dispatch.invalid : dispatch.ccInvalid).add(rejected);
             }
-        } catch (MailNotSentException e) {
-            throw e;
+            return new Outcome(MailOutcome.HANDED_OVER, dispatch.detail());
         } catch (Exception e) {
             // no address and no cause message here: SMTP errors name the recipient (never-log list); the cause stays
             throw new RuntimeException("Mailversand fuer Beleg " + billingDocument.getId() + " fehlgeschlagen", e);
@@ -226,17 +219,17 @@ public class BillingDocumentMailService {
 
     /** Short reason of a failed hand-over for the EEG: no SMTP text (it names the recipient), no stack. */
     private static String failureDetail(Exception e) {
-        return isSmtpFailure(e) ? "Übergabe an den Mailserver fehlgeschlagen" : "Mail konnte nicht erstellt werden";
+        return smtpFailure(e) != null ? "Übergabe an den Mailserver fehlgeschlagen" : "Mail konnte nicht erstellt werden";
     }
 
-    /** True if the exception or one of its causes is a mail transport error (it names the recipient). */
-    private static boolean isSmtpFailure(Throwable e) {
+    /** The first mail transport error of the cause chain (starting with the exception itself), else null. */
+    private static Throwable smtpFailure(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
             if (t instanceof MessagingException || t instanceof MailException) {
-                return true;
+                return t;
             }
         }
-        return false;
+        return null;
     }
 
     private void recordOutcome(BillingDocument billingDocument, Outcome outcome) {
@@ -246,16 +239,17 @@ public class BillingDocumentMailService {
     }
 
     /**
-     * One ERROR per failed mail with the root cause's type. An SMTP error names the recipient: its message is logged
-     * without the stack trace (which repeats it), the log formatter masks the address; any other failure (NPE, Jasper,
-     * ...) keeps the stack.
+     * One ERROR per failed mail. An SMTP error names the recipient: the one found in the cause chain is logged with its
+     * type and message, without the stack trace (which repeats it); the log formatter masks the address. Any other
+     * failure (NPE, Jasper, ...) keeps the stack.
      */
     private static void logSendFailure(BillingDocument billingDocument, Exception e) {
         Throwable cause = e.getCause() != null ? e.getCause() : e;
-        if (isSmtpFailure(cause)) {
-            log.atError().addKeyValue("error.type", cause.getClass().getName())
+        Throwable smtp = smtpFailure(cause);
+        if (smtp != null) {
+            log.atError().addKeyValue("error.type", smtp.getClass().getName())
                     .log("Failed to send mail (billingDocumentId={}): {}", billingDocument.getId(),
-                            cause.getMessage());
+                            smtp.getMessage());
         } else {
             log.error("Failed to send mail (billingDocumentId={})", billingDocument.getId(), cause);
         }
@@ -287,6 +281,7 @@ public class BillingDocumentMailService {
         int sent = 0;
         boolean nothingToSend = false;
         boolean templateFallbackNoted = false;
+        MailDomainChecker.Run domains = null;
         try {
             List<BillingDocument> billingDocuments = billingDocumentRepository.findByBillingRunId(billingRunId);
             nothingToSend = billingDocuments.isEmpty();
@@ -300,47 +295,39 @@ public class BillingDocumentMailService {
             boolean ccToEeg = billingConfigRepository.findFirstByTenantIdIgnoreCase(billingRun.getTenantId())
                     .map(BillingConfig::isCcToEeg).orElse(false);
             // one DNS question per domain and run; the self-test decides whether the check counts in this run
-            MailDomainChecker.Run domains = mailDomainChecker.begin();
-            billingRun.setMailDomainCheck(domains.mode());
+            domains = mailDomainChecker.begin();
             for(BillingDocument billingDocument : billingDocuments) {
                 Outcome outcome;
                 try {
                     Dispatch dispatch = new Dispatch();
-                    createAndSendMail(billingDocument, prepared, ccToEeg, domains, dispatch);
-                    if (dispatch.fellBack && !templateFallbackNoted) {
-                        sendProtocolStringBuilder.append(TEMPLATE_FALLBACK_NOTE);
-                        templateFallbackNoted = true;
-                    }
-                    sent++;
-                    outcome = new Outcome(MailOutcome.HANDED_OVER, dispatch.detail());
-                    sendProtocolStringBuilder.append(billingDocument.getRecipientEmail()).append(" OK");
-                    if (!dispatch.allInvalid().isEmpty()) {
-                        // Delivered, but some address parts (e.g. an invalid cc)
-                        // were dropped — warn without flagging the send as failed.
-                        sendProtocolStringBuilder.append(" (nicht zugestellt an ungültige Adresse: ")
-                                .append(String.join(";", dispatch.allInvalid())).append(")");
-                    }
-                    if (!dispatch.allNoMailDomain().isEmpty()) {
-                        sendProtocolStringBuilder.append(" (nicht zugestellt, ").append(NO_MAIL_DOMAIN_TEXT)
-                                .append(": ").append(String.join(";", dispatch.allNoMailDomain())).append(")");
-                    }
-                    sendProtocolStringBuilder.append(",");
-                } catch (Exception e) {
-                    if (e instanceof MailNotSentException notSent) {
-                        log.warn("Mail not sent (billingDocumentId={}, outcome={})", billingDocument.getId(),
-                                notSent.outcome.outcome());
-                        outcome = notSent.outcome;
+                    outcome = createAndSendMail(billingDocument, prepared, ccToEeg, domains, dispatch);
+                    if (outcome.outcome() == MailOutcome.HANDED_OVER) {
+                        if (dispatch.fellBack && !templateFallbackNoted) {
+                            sendProtocolStringBuilder.append(TEMPLATE_FALLBACK_NOTE);
+                            templateFallbackNoted = true;
+                        }
+                        sent++;
+                        sendProtocolStringBuilder.append(billingDocument.getRecipientEmail()).append(" OK");
+                        if (!dispatch.allInvalid().isEmpty()) {
+                            // Delivered, but some address parts (e.g. an invalid cc)
+                            // were dropped — warn without flagging the send as failed.
+                            sendProtocolStringBuilder.append(" (nicht zugestellt an ungültige Adresse: ")
+                                    .append(String.join(";", dispatch.allInvalid())).append(")");
+                        }
+                        if (!dispatch.allNoMailDomain().isEmpty()) {
+                            sendProtocolStringBuilder.append(" (nicht zugestellt, ").append(NO_MAIL_DOMAIN_TEXT)
+                                    .append(": ").append(String.join(";", dispatch.allNoMailDomain())).append(")");
+                        }
+                        sendProtocolStringBuilder.append(",");
                     } else {
-                        logSendFailure(billingDocument, e);
-                        outcome = new Outcome(MailOutcome.FAILED, failureDetail(e));
+                        log.warn("Mail not sent (billingDocumentId={}, outcome={})", billingDocument.getId(),
+                                outcome.outcome());
+                        appendFailureLine(sendProtocolStringBuilder, billingDocument);
                     }
-                    // Identify the member behind the failed address — with a
-                    // blank/garbage address the bare e-mail ("  FEHLER") is
-                    // impossible to attribute for the tenant admin.
-                    sendProtocolStringBuilder.append(billingDocument.getRecipientEmail())
-                            .append(" (MitgliedsNr ").append(Objects.toString(billingDocument.getRecipientParticipantNumber(), "-"))
-                            .append(", ").append(Objects.toString(billingDocument.getRecipientName(), "-")).append(")")
-                            .append(" FEHLER,");
+                } catch (Exception e) {
+                    logSendFailure(billingDocument, e);
+                    outcome = new Outcome(MailOutcome.FAILED, failureDetail(e));
+                    appendFailureLine(sendProtocolStringBuilder, billingDocument);
                 }
                 try {
                     recordOutcome(billingDocument, outcome);
@@ -350,17 +337,33 @@ public class BillingDocumentMailService {
                             e.getClass().getName());
                 }
             }
+            // the check may have stopped during the run (DNS time budget)
+            billingRun.setMailDomainCheck(domains.mode());
             return finishMailRun(billingRun, sent > 0 || nothingToSend, templateFallbackNoted,
                     sendProtocolStringBuilder);
         } catch (RuntimeException | Error e) {
             sendProtocolStringBuilder.append(ABORTED_NOTE);
             try {
+                if (domains != null) {
+                    billingRun.setMailDomainCheck(domains.mode());
+                }
                 finishMailRun(billingRun, sent > 0 || nothingToSend, templateFallbackNoted, sendProtocolStringBuilder);
             } catch (RuntimeException statusNotSaved) {
                 e.addSuppressed(statusNotSaved);
             }
             throw e;
         }
+    }
+
+    /**
+     * Identify the member behind the failed address — with a blank/garbage address the bare e-mail ("  FEHLER") is
+     * impossible to attribute for the tenant admin.
+     */
+    private static void appendFailureLine(StringBuilder protocol, BillingDocument billingDocument) {
+        protocol.append(billingDocument.getRecipientEmail())
+                .append(" (MitgliedsNr ").append(Objects.toString(billingDocument.getRecipientParticipantNumber(), "-"))
+                .append(", ").append(Objects.toString(billingDocument.getRecipientName(), "-")).append(")")
+                .append(" FEHLER,");
     }
 
     private static RuntimeException mailRunNotPossible(BillingRun billingRun, String reason) {

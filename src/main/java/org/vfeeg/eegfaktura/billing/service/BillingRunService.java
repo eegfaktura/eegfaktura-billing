@@ -11,7 +11,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
 import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 import org.vfeeg.eegfaktura.billing.domain.MailOutcome;
@@ -98,28 +97,33 @@ public class BillingRunService {
         if (runs.isEmpty()) {
             return List.of();
         }
-        final Map<UUID, List<BillingDocument>> documentsByRun = billingDocumentRepository
-                .findByBillingRunIdIn(runs.stream().map(BillingRun::getId).toList()).stream()
-                .collect(Collectors.groupingBy(document -> document.getBillingRun().getId()));
+        final List<UUID> runIds = runs.stream().map(BillingRun::getId).toList();
+        final Map<UUID, List<BillingDocumentRepository.MailOutcomeCount>> countsByRun = billingDocumentRepository
+                .countMailOutcomes(runIds).stream()
+                .collect(Collectors.groupingBy(BillingDocumentRepository.MailOutcomeCount::getBillingRunId));
+        final Map<UUID, List<BillingDocumentRepository.MailProblemRow>> problemsByRun = billingDocumentRepository
+                .findMailProblems(runIds).stream()
+                .collect(Collectors.groupingBy(BillingDocumentRepository.MailProblemRow::getBillingRunId));
         return runs.stream().map(run -> {
-            final List<BillingDocument> documents = documentsByRun.getOrDefault(run.getId(), List.of());
-            final List<MailReportDTO.Problem> problems = documents.stream()
-                    .filter(d -> d.getMailOutcome() != null)
-                    .filter(d -> d.getMailOutcome() != MailOutcome.HANDED_OVER
-                            || (d.getMailOutcomeDetail() != null && !d.getMailOutcomeDetail().isBlank()))
-                    .sorted(Comparator.comparing(BillingDocument::getRecipientParticipantNumber,
+            final List<BillingDocumentRepository.MailOutcomeCount> counts =
+                    countsByRun.getOrDefault(run.getId(), List.of());
+            final List<MailReportDTO.Problem> problems = problemsByRun.getOrDefault(run.getId(), List.of()).stream()
+                    .sorted(Comparator.comparing(BillingDocumentRepository.MailProblemRow::getParticipantNumber,
                                     Comparator.nullsLast(Comparator.naturalOrder()))
-                            .thenComparing(BillingDocument::getRecipientName,
+                            .thenComparing(BillingDocumentRepository.MailProblemRow::getName,
                                     Comparator.nullsLast(Comparator.naturalOrder())))
-                    .map(d -> new MailReportDTO.Problem(d.getRecipientParticipantNumber(), d.getRecipientName(),
-                            d.getRecipientEmail(), d.getMailOutcome().name(), d.getMailOutcomeDetail()))
+                    .map(d -> new MailReportDTO.Problem(d.getParticipantNumber(), d.getName(), d.getEmail(),
+                            d.getMailOutcome().name(), d.getDetail()))
                     .toList();
             return new MailReportDTO(run.getId(), run.getClearingPeriodType(), run.getClearingPeriodIdentifier(),
                     run.getMailStatus(), run.getMailStatusDateTime(),
-                    run.getMailDomainCheck() == null ? null : run.getMailDomainCheck().name(), documents.size(),
-                    (int) documents.stream().filter(d -> d.getMailOutcome() == MailOutcome.HANDED_OVER).count(),
-                    (int) documents.stream().filter(d -> d.getMailOutcome() != null
-                            && d.getMailOutcome() != MailOutcome.HANDED_OVER).count(),
+                    run.getMailDomainCheck() == null ? null : run.getMailDomainCheck().name(),
+                    (int) counts.stream().mapToLong(BillingDocumentRepository.MailOutcomeCount::getDocuments).sum(),
+                    (int) counts.stream().filter(c -> c.getMailOutcome() == MailOutcome.HANDED_OVER)
+                            .mapToLong(BillingDocumentRepository.MailOutcomeCount::getDocuments).sum(),
+                    (int) counts.stream().filter(c -> c.getMailOutcome() != null
+                            && c.getMailOutcome() != MailOutcome.HANDED_OVER)
+                            .mapToLong(BillingDocumentRepository.MailOutcomeCount::getDocuments).sum(),
                     problems);
         }).toList();
     }

@@ -41,6 +41,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -282,6 +284,22 @@ class BillingDocumentMailServiceTests {
                 + "office@eeg.at),"));
     }
 
+    /** The same invalid part in the member's and in the EEG's address: once in the detail, once in the protocol. */
+    @Test
+    void theSameInvalidPartInMemberAndEegAddressIsNamedOnce() throws Exception {
+        BillingDocument anna = document("anna@example.at;kaputt", "Anna Muster", "001");
+        anna.setIssuerMail("office@eeg.at;kaputt");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString(), anyList(), anyMap()))
+                .thenReturn(List.of("kaputt", "kaputt"));
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.HANDED_OVER, "nicht versendet an: kaputt (ungültig)");
+        assertThat(protocol, containsString("(nicht zugestellt an ungültige Adresse: kaputt)"));
+        assertThat(protocol, not(containsString("kaputt;kaputt")));
+    }
+
     /** sendEmail reports rejected parts of to and cc together: the one of the cc is not the member's detail. */
     @Test
     void anInvalidPartOfTheEegCopyIsNotInTheMembersOutcome() throws Exception {
@@ -295,6 +313,18 @@ class BillingDocumentMailServiceTests {
 
         outcome(anna, MailOutcome.HANDED_OVER, "nicht versendet an: kaputt (ungültig)");
         assertThat(protocol, containsString("(nicht zugestellt an ungültige Adresse: kaputt;kaputt-cc)"));
+    }
+
+    @Test
+    void aRepeatedDeadAddressIsNamedOnceInTheNoMailDomainDetail() throws Exception {
+        noMailDomains.add("tippfehler.example");
+        BillingDocument anna = document("anna@tippfehler.example;anna@tippfehler.example", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.NO_MAIL_DOMAIN, "Domain nimmt keine Mails an - Tippfehler? "
+                + "(anna@tippfehler.example)");
     }
 
     @Test
@@ -464,6 +494,25 @@ class BillingDocumentMailServiceTests {
                 + "): 550 5.1.1 <<email>>: Recipient address rejected"));
         assertThat(text, not(containsString("anna@example.at")));
         assertThat(new EcsJsonFormatter(environment).format(line), not(containsString("anna@example.at")));
+        assertThat(line.getThrowableProxy(), is((Object) null));
+        assertThat(line.getKeyValuePairs().get(0).value, is((Object) MessagingException.class.getName()));
+    }
+
+    /** An SMTP error nested in another exception is the one that is logged (type and message), still masked. */
+    @Test
+    void nestedSmtpFailureIsLoggedWithItsOwnTypeAndMessage() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), eq("anna@example.at"), anyString(), anyString(), anyString(),
+                anyList(), anyMap()))
+                .thenThrow(new IllegalStateException("wrapped",
+                        new MessagingException("550 5.1.1 <anna@example.at>: Recipient address rejected")));
+
+        ILoggingEvent line = failureLine(sendAndCaptureLog());
+        String text = new EcsTextFormatter(new MockEnvironment()).format(line);
+        assertThat(text, containsString(": Failed to send mail (billingDocumentId=" + anna.getId()
+                + "): 550 5.1.1 <<email>>: Recipient address rejected"));
+        assertThat(text, not(containsString("anna@example.at")));
         assertThat(line.getThrowableProxy(), is((Object) null));
         assertThat(line.getKeyValuePairs().get(0).value, is((Object) MessagingException.class.getName()));
     }
@@ -662,6 +711,27 @@ class BillingDocumentMailServiceTests {
         assertThrows(OutOfMemoryError.class, () -> service.sendAllBillingDocuments(RUN_ID));
 
         assertThat(savedStatuses, contains("claim:IN PROGRESS", "save:FAILED"));
+    }
+
+    /** The DNS budget is used up, then an Error escapes the loop: the aborted run stores UNAVAILABLE, not the start mode. */
+    @Test
+    void anAbortedRunAfterTheDnsBudgetStoresTheFinalDomainCheckMode() throws Exception {
+        AtomicLong nanos = new AtomicLong();
+        service = new BillingDocumentMailService(emailService, billingDocumentFileRepository, fileDataRepository,
+                new AppProperties(), billingRunRepository, billingDocumentRepository, mailTemplateService,
+                billingConfigRepository, new MailDomainChecker(domain -> {
+                    nanos.addAndGet(TimeUnit.SECONDS.toNanos(20));
+                    return MailDomainResolver.Answer.MX;
+                }, new AppProperties(), nanos::get));
+        BillingDocument anna = document("anna@a.example;anna@b.example", "Anna Muster", "001");
+        BillingDocument bert = document("bert@c.example", "Bert Beispiel", "002");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert));
+        when(emailService.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString(), anyList(), anyMap()))
+                .thenReturn(List.of()).thenThrow(new OutOfMemoryError("heap"));
+
+        assertThrows(OutOfMemoryError.class, () -> service.sendAllBillingDocuments(RUN_ID));
+
+        assertThat(run.getMailDomainCheck(), is(MailDomainCheck.UNAVAILABLE));
     }
 
     /** F7: when the status cannot be written at all the original error reaches the caller. */
