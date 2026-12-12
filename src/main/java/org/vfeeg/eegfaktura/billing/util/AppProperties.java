@@ -15,4 +15,6 @@ public class AppProperties {
     private String jwtPublicKeyFile = "";
     /** Ask the DNS before a mail run whether the member's domain takes mail (env BILLING_MAIL_DOMAIN_CHECK). */
     private boolean mailDomainCheck = true;
+    /** DNS time of one mail run after which the remaining domains are not asked (env BILLING_MAIL_DOMAIN_CHECK_BUDGET_SECONDS). */
+    private long mailDomainCheckBudgetSeconds = 30;
 }

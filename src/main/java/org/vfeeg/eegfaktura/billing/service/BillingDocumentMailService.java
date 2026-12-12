@@ -350,6 +350,8 @@ public class BillingDocumentMailService {
                             e.getClass().getName());
                 }
             }
+            // the check may have stopped during the run (DNS time budget)
+            billingRun.setMailDomainCheck(domains.mode());
             return finishMailRun(billingRun, sent > 0 || nothingToSend, templateFallbackNoted,
                     sendProtocolStringBuilder);
         } catch (RuntimeException | Error e) {
