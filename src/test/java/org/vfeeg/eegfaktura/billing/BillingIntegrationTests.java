@@ -132,6 +132,8 @@ class BillingIntegrationTests extends PostgresIntegrationTest {
         billingConfigDTO.setTermsTextInfo("setTermsTextInfo");
         billingConfigDTO.setFooterText("setFooterText");
         billingConfigDTO.setDocumentNumberSequenceLength(9);
+        billingConfigDTO.setCcToEeg(true);
+        billingConfigDTO.setPrintIssuerPhone(false);
         //billingConfigDTO.setCustomTemplateFileDataId; // NOT USED!!
         billingConfigDTO.setInvoiceNumberPrefix("INVPREFIX");
         billingConfigDTO.setInvoiceNumberStart(1L);
