@@ -135,6 +135,7 @@ class MailDomainCheckerTests {
     @Test
     void aRunWithinItsBudgetStaysChecked() {
         AtomicLong nanos = new AtomicLong();
+        properties.setMailDomainCheckBudgetSeconds(60); // 4 lookups of 10 s stay within it
         var checker = new MailDomainChecker(domain -> {
             nanos.addAndGet(TimeUnit.SECONDS.toNanos(10));
             return Answer.MX;
