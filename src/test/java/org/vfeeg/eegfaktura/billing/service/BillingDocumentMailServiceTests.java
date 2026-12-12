@@ -1,5 +1,7 @@
 package org.vfeeg.eegfaktura.billing.service;
 
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import jakarta.mail.MessagingException;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +12,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.env.MockEnvironment;
 import org.vfeeg.eegfaktura.billing.domain.BillingConfig;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentFile;
@@ -29,6 +32,7 @@ import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
 import org.vfeeg.eegfaktura.billing.support.LogCapture;
 import org.vfeeg.eegfaktura.billing.util.AppProperties;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -219,7 +223,7 @@ class BillingDocumentMailServiceTests {
 
     private void outcome(BillingDocument document, MailOutcome outcome, String detail) {
         verify(billingDocumentRepository).updateMailOutcome(eq(document.getId()), eq(outcome),
-                any(java.time.OffsetDateTime.class), eq(detail));
+                any(OffsetDateTime.class), eq(detail));
     }
 
     @Test
@@ -354,6 +358,7 @@ class BillingDocumentMailServiceTests {
         outcome(bert, MailOutcome.INVALID_ADDRESS, "Keine gültige Empfängeradresse");
         verify(emailService, never()).sendEmail(any(), any(), any(), any(), any(), any(), any());
         assertThat(protocol, containsString("kaputt (MitgliedsNr 001, Anna Muster) FEHLER,"));
+        assertThat(protocol, containsString("null (MitgliedsNr 002, Bert Beispiel) FEHLER,"));
         assertThat(run.getMailStatus(), is("FAILED"));
     }
 
@@ -387,21 +392,30 @@ class BillingDocumentMailServiceTests {
 
     @Test
     void aDeadDomainIsAskedOncePerRun() throws Exception {
-        java.util.List<String> asked = new ArrayList<>();
+        noMailDomains.add("tot.example");
+        List<String> asked = new ArrayList<>();
         service = new BillingDocumentMailService(emailService, billingDocumentFileRepository, fileDataRepository,
                 new AppProperties(), billingRunRepository, billingDocumentRepository, mailTemplateService,
                 billingConfigRepository, StubDomains.checker(domain -> {
                     asked.add(domain);
-                    return MailDomainResolver.Answer.MX;
+                    return noMailDomains.contains(domain) ? MailDomainResolver.Answer.NO_MAIL
+                            : MailDomainResolver.Answer.MX;
                 }));
-        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
-        BillingDocument bert = document("bert@example.at", "Bert Beispiel", "002");
-        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert));
+        BillingDocument anna = document("anna@tot.example", "Anna Muster", "001");
+        BillingDocument bert = document("bert@tot.example", "Bert Beispiel", "002");
+        BillingDocument carol = document("carol@example.at", "Carol Beispiel", "003");
+        BillingDocument dora = document("dora@example.at", "Dora Beispiel", "004");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert, carol, dora));
 
         service.sendAllBillingDocuments(RUN_ID);
 
-        // the self-test (own sender domain), then every member domain and the cc domain once
-        assertThat(asked, contains("eegfaktura.at", "example.at", "eeg.at"));
+        // the self-test (own sender domain), then every member domain and the cc domain once: the dead domain
+        // of two members is asked once
+        assertThat(asked, contains("eegfaktura.at", "tot.example", "example.at", "eeg.at"));
+        outcome(anna, MailOutcome.NO_MAIL_DOMAIN, "Domain nimmt keine Mails an - Tippfehler? "
+                + "(anna@tot.example)");
+        outcome(bert, MailOutcome.NO_MAIL_DOMAIN, "Domain nimmt keine Mails an - Tippfehler? "
+                + "(bert@tot.example)");
     }
 
     @Test
@@ -422,12 +436,11 @@ class BillingDocumentMailServiceTests {
     }
 
     /** Lines of BillingDocumentMailService's logger while sending the run. */
-    private List<ch.qos.logback.classic.spi.ILoggingEvent> sendAndCaptureLog() {
+    private List<ILoggingEvent> sendAndCaptureLog() {
         return LogCapture.during(BillingDocumentMailService.class, () -> service.sendAllBillingDocuments(RUN_ID));
     }
 
-    private static ch.qos.logback.classic.spi.ILoggingEvent failureLine(
-            List<ch.qos.logback.classic.spi.ILoggingEvent> lines) {
+    private static ILoggingEvent failureLine(List<ILoggingEvent> lines) {
         return lines.stream().filter(e -> e.getFormattedMessage().startsWith("Failed to send mail"))
                 .findFirst().orElseThrow();
     }
@@ -444,8 +457,8 @@ class BillingDocumentMailServiceTests {
                 anyList(), anyMap()))
                 .thenThrow(new MessagingException("550 5.1.1 <anna@example.at>: Recipient address rejected"));
 
-        ch.qos.logback.classic.spi.ILoggingEvent line = failureLine(sendAndCaptureLog());
-        org.springframework.mock.env.MockEnvironment environment = new org.springframework.mock.env.MockEnvironment();
+        ILoggingEvent line = failureLine(sendAndCaptureLog());
+        MockEnvironment environment = new MockEnvironment();
         String text = new EcsTextFormatter(environment).format(line);
         assertThat(text, containsString(": Failed to send mail (billingDocumentId=" + anna.getId()
                 + "): 550 5.1.1 <<email>>: Recipient address rejected"));
@@ -463,10 +476,10 @@ class BillingDocumentMailServiceTests {
         when(emailService.sendEmail(anyString(), eq("anna@example.at"), anyString(), anyString(), anyString(),
                 anyList(), anyMap())).thenThrow(new NullPointerException("no file"));
 
-        ch.qos.logback.classic.spi.ILoggingEvent line = failureLine(sendAndCaptureLog());
+        ILoggingEvent line = failureLine(sendAndCaptureLog());
         assertThat(line.getFormattedMessage(), is("Failed to send mail (billingDocumentId=" + anna.getId() + ")"));
         assertThat(line.getThrowableProxy().getClassName(), is(NullPointerException.class.getName()));
-        assertThat(ch.qos.logback.classic.spi.ThrowableProxyUtil.asString(line.getThrowableProxy()),
+        assertThat(ThrowableProxyUtil.asString(line.getThrowableProxy()),
                 not(containsString("anna@example.at")));
     }
 
