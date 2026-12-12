@@ -468,6 +468,25 @@ class BillingDocumentMailServiceTests {
         assertThat(line.getKeyValuePairs().get(0).value, is((Object) MessagingException.class.getName()));
     }
 
+    /** An SMTP error nested in another exception is the one that is logged (type and message), still masked. */
+    @Test
+    void nestedSmtpFailureIsLoggedWithItsOwnTypeAndMessage() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), eq("anna@example.at"), anyString(), anyString(), anyString(),
+                anyList(), anyMap()))
+                .thenThrow(new IllegalStateException("wrapped",
+                        new MessagingException("550 5.1.1 <anna@example.at>: Recipient address rejected")));
+
+        ILoggingEvent line = failureLine(sendAndCaptureLog());
+        String text = new EcsTextFormatter(new MockEnvironment()).format(line);
+        assertThat(text, containsString(": Failed to send mail (billingDocumentId=" + anna.getId()
+                + "): 550 5.1.1 <<email>>: Recipient address rejected"));
+        assertThat(text, not(containsString("anna@example.at")));
+        assertThat(line.getThrowableProxy(), is((Object) null));
+        assertThat(line.getKeyValuePairs().get(0).value, is((Object) MessagingException.class.getName()));
+    }
+
     /** Any other failure (here an NPE while building the mail) keeps its stack trace and its own type. */
     @Test
     void otherFailureKeepsTheRootCauseWithStackTrace() throws Exception {

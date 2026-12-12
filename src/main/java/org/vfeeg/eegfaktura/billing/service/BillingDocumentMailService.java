@@ -222,12 +222,17 @@ public class BillingDocumentMailService {
 
     /** True if the exception or one of its causes is a mail transport error (it names the recipient). */
     private static boolean isSmtpFailure(Throwable e) {
+        return smtpFailure(e) != null;
+    }
+
+    /** The first mail transport error of the cause chain (starting with the exception itself), else null. */
+    private static Throwable smtpFailure(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
             if (t instanceof MessagingException || t instanceof MailException) {
-                return true;
+                return t;
             }
         }
-        return false;
+        return null;
     }
 
     private void recordOutcome(BillingDocument billingDocument, Outcome outcome) {
@@ -237,16 +242,17 @@ public class BillingDocumentMailService {
     }
 
     /**
-     * One ERROR per failed mail with the root cause's type. An SMTP error names the recipient: its message is logged
-     * without the stack trace (which repeats it), the log formatter masks the address; any other failure (NPE, Jasper,
-     * ...) keeps the stack.
+     * One ERROR per failed mail. An SMTP error names the recipient: the one found in the cause chain is logged with its
+     * type and message, without the stack trace (which repeats it); the log formatter masks the address. Any other
+     * failure (NPE, Jasper, ...) keeps the stack.
      */
     private static void logSendFailure(BillingDocument billingDocument, Exception e) {
         Throwable cause = e.getCause() != null ? e.getCause() : e;
-        if (isSmtpFailure(cause)) {
-            log.atError().addKeyValue("error.type", cause.getClass().getName())
+        Throwable smtp = smtpFailure(cause);
+        if (smtp != null) {
+            log.atError().addKeyValue("error.type", smtp.getClass().getName())
                     .log("Failed to send mail (billingDocumentId={}): {}", billingDocument.getId(),
-                            cause.getMessage());
+                            smtp.getMessage());
         } else {
             log.error("Failed to send mail (billingDocumentId={})", billingDocument.getId(), cause);
         }
