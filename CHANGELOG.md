@@ -8,6 +8,8 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+## [1.18.0] – 2026-12-12
+
 ### Added
 - **Send report of one run** (platform#309): `GET /api/billingRuns/{id}/mailReport` returns the same report object as
   an entry of `mailReports` for that run (tenant checked through the run, like the other per-run endpoints); 404 when
