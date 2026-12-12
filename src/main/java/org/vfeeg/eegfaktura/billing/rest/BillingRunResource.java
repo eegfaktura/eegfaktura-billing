@@ -7,6 +7,7 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.vfeeg.eegfaktura.billing.model.BillingDocumentDTO;
 import org.vfeeg.eegfaktura.billing.model.BillingRunDTO;
+import org.vfeeg.eegfaktura.billing.model.MailReportDTO;
 import org.vfeeg.eegfaktura.billing.model.ParticipantAmount;
 import org.vfeeg.eegfaktura.billing.model.SettlementState;
 import org.vfeeg.eegfaktura.billing.security.TenantContext;
@@ -63,6 +64,14 @@ public class BillingRunResource {
             @PathVariable(name = "tenantId") final String tenantId) {
         TenantContext.validateTenant(tenantId);
         return ResponseEntity.ok(billingRunService.findSettlementState(tenantId));
+    }
+
+    /** Send reports of the community's last mail runs (platform#252 stage 1), newest first. */
+    @GetMapping("/tenant/{tenantId}/mailReports")
+    public ResponseEntity<List<MailReportDTO>> getMailReports(
+            @PathVariable(name = "tenantId") final String tenantId) {
+        TenantContext.validateTenant(tenantId);
+        return ResponseEntity.ok(billingRunService.findMailReports(tenantId));
     }
 
     @GetMapping("/{id}")

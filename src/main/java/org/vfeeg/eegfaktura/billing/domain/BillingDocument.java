@@ -177,6 +177,18 @@ public class BillingDocument {
     @Column
     private BillingDocumentType billingDocumentType;
 
+    /** Outcome of the last mail hand-over; null = never mailed (platform#252). Written only by the mail run. */
+    @Column
+    @Enumerated(EnumType.STRING)
+    private MailOutcome mailOutcome;
+
+    @Column
+    private OffsetDateTime mailOutcomeAt;
+
+    /** Short German reason for the EEG, e.g. the address parts that were left out. */
+    @Column
+    private String mailOutcomeDetail;
+
     @ManyToOne(fetch = FetchType.LAZY)
     private BillingRun billingRun;
 

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.vfeeg.eegfaktura.billing.domain.BillingConfig;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentFile;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentType;
@@ -53,6 +54,7 @@ class BillingDocumentMailServiceTest {
     private final FileDataRepository fileDataRepository = mock(FileDataRepository.class);
     private final BillingRunRepository runRepository = mock(BillingRunRepository.class);
     private final BillingDocumentRepository documentRepository = mock(BillingDocumentRepository.class);
+    private final BillingConfigRepository configRepository = mock(BillingConfigRepository.class);
     private final BillingMailTemplateRepository templateRepository = mock(BillingMailTemplateRepository.class);
     private final BillingMailTemplateFileRepository templateFileRepository = mock(BillingMailTemplateFileRepository.class);
 
@@ -71,7 +73,10 @@ class BillingDocumentMailServiceTest {
                 mock(BillingMasterdataRepository.class), mock(BillingConfigRepository.class), emailService,
                 new AppProperties(), mock(jakarta.persistence.EntityManager.class));
         service = new BillingDocumentMailService(emailService, documentFileRepository, fileDataRepository,
-                new AppProperties(), runRepository, documentRepository, mailTemplateService);
+                new AppProperties(), runRepository, documentRepository, mailTemplateService, configRepository,
+                StubDomains.checker(domain -> MailDomainResolver.Answer.MX));
+        when(configRepository.findFirstByTenantIdIgnoreCase(TENANT))
+                .thenReturn(Optional.of(BillingConfig.builder().ccToEeg(true).build()));
 
         run = BillingRun.builder().id(UUID.randomUUID()).tenantId(TENANT)
                 .clearingPeriodIdentifier("Abr_YQ-2026-3").runStatus(BillingRunStatus.DONE).build();

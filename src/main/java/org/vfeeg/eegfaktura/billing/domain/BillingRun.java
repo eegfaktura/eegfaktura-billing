@@ -56,6 +56,11 @@ public class BillingRun {
     @Column
     private LocalDateTime mailStatusDateTime;
 
+    /** The domain check of the last mail run (platform#252); null before it. */
+    @Column
+    @Enumerated(EnumType.STRING)
+    private MailDomainCheck mailDomainCheck;
+
     @Column
     private String sepaStatus;
 

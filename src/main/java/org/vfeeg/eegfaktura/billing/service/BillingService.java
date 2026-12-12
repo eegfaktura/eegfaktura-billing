@@ -493,7 +493,9 @@ public class BillingService {
         billingDocument.setIssuerCompanyRegisterNumber(billingMasterdata.getEecCompanyRegisterNumber());
         billingDocument.setIssuerLegalForm(billingMasterdata.getEegLegal());
         billingDocument.setIssuerMail(billingMasterdata.getEecEmail());
-        billingDocument.setIssuerPhone(billingMasterdata.getEecPhone());
+        // platform#305: the EEG can switch its phone number off on new documents (and so in the mail contact block)
+        billingDocument.setIssuerPhone(doBillingParams.getBillingConfig().isPrintIssuerPhone()
+                ? billingMasterdata.getEecPhone() : null);
         billingDocument.setIssuerBankName(billingMasterdata.getEecBankName());
         billingDocument.setIssuerBankIBAN(billingMasterdata.getEecBankIban());
         billingDocument.setIssuerBankOwner(billingMasterdata.getEecBankOwner());

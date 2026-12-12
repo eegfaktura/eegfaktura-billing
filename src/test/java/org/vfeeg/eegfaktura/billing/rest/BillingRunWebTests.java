@@ -8,6 +8,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.vfeeg.eegfaktura.billing.model.BillingDocumentDTO;
 import org.vfeeg.eegfaktura.billing.model.BillingRunDTO;
+import org.vfeeg.eegfaktura.billing.model.MailReportDTO;
 import org.vfeeg.eegfaktura.billing.model.ParticipantAmount;
 import org.vfeeg.eegfaktura.billing.model.SettlementState;
 import org.vfeeg.eegfaktura.billing.service.BillingDocumentArchiveService;
@@ -74,6 +75,7 @@ class BillingRunWebTests extends EndpointMatrix {
             when(participantAmountService.getParticipantAmountsByBillingRunId(ID))
                     .thenReturn(List.of(new ParticipantAmount()));
             when(billingRunService.findSettlementState(tenant)).thenReturn(settlementState());
+            when(billingRunService.findMailReports(tenant)).thenReturn(List.of(mailReport()));
             when(billingDocumentService.findByBillingRunId(ID)).thenReturn(List.of(document(tenant)));
             when(billingDocumentXlsxService.createXlsx(ID)).thenReturn(new byte[]{1, 2, 3});
             when(billingDocumentArchiveService.createArchive(ID)).thenReturn(new byte[]{4, 5});
@@ -116,6 +118,13 @@ class BillingRunWebTests extends EndpointMatrix {
         SettlementState state = new SettlementState();
         state.setFinalPeriods(List.of("Abr_YM-2026-3", "Abr_YQ-2025-4"));
         return state;
+    }
+
+    private static MailReportDTO mailReport() {
+        return new MailReportDTO(ID, "QUARTERLY", "Abr_YQ-2024-1", "SENT",
+                java.time.LocalDateTime.of(2026, 12, 12, 10, 30, 0), "CHECKED", 12, 11, 1,
+                List.of(new MailReportDTO.Problem("0042", "Anna Muster", "anna@tippfehler.example", "NO_MAIL_DOMAIN",
+                        "Domain nimmt keine Mails an")));
     }
 
     private Endpoint row(HttpMethod method, String pattern) {
@@ -161,6 +170,31 @@ class BillingRunWebTests extends EndpointMatrix {
                         .request(TestTokens.FOREIGN, OWN, TestTokens.admin()))
                 .andExpect(jsonPath("$.exception").value("AccessDeniedException"));
         verify(billingRunService, never()).findSettlementState(anyString());
+    }
+
+    /** platform#252: the exact JSON the web is built against. */
+    @Test
+    void mailReportsAreWrittenForTheOwnTenant() throws Exception {
+        stubRecordsOf(OWN);
+        mvc.perform(row(HttpMethod.GET, "/tenant/{tenantId}/mailReports").request(OWN, OWN, TestTokens.admin()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[{\"billingRunId\":\"" + ID + "\",\"clearingPeriodType\":\"QUARTERLY\","
+                        + "\"clearingPeriodIdentifier\":\"Abr_YQ-2024-1\",\"mailStatus\":\"SENT\","
+                        + "\"sentAt\":\"2026-12-12T10:30:00\",\"domainCheck\":\"CHECKED\",\"documents\":12,"
+                        + "\"handedOver\":11,\"notSent\":1,\"problems\":[{\"participantNumber\":\"0042\","
+                        + "\"name\":\"Anna Muster\",\"email\":\"anna@tippfehler.example\","
+                        + "\"outcome\":\"NO_MAIL_DOMAIN\",\"detail\":\"Domain nimmt keine Mails an\"}]}]",
+                        JsonCompareMode.STRICT));
+        verify(billingRunService).findMailReports(OWN);
+    }
+
+    @Test
+    void mailReportsOfAnotherTenantAreRefused() throws Exception {
+        stubRecordsOf(TestTokens.FOREIGN);
+        mvc.perform(row(HttpMethod.GET, "/tenant/{tenantId}/mailReports")
+                        .request(TestTokens.FOREIGN, OWN, TestTokens.admin()))
+                .andExpect(jsonPath("$.exception").value("AccessDeniedException"));
+        verify(billingRunService, never()).findMailReports(anyString());
     }
 
     @Test

@@ -13,4 +13,6 @@ import org.springframework.context.annotation.Configuration;
 public class AppProperties {
     private String noReplyTo = "no-reply@eegfaktura.at";
     private String jwtPublicKeyFile = "";
+    /** Ask the DNS before a mail run whether the member's domain takes mail (env BILLING_MAIL_DOMAIN_CHECK). */
+    private boolean mailDomainCheck = true;
 }

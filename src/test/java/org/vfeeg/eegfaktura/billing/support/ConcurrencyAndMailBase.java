@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.vfeeg.eegfaktura.billing.model.BillingRunDTO;
 import org.vfeeg.eegfaktura.billing.model.DoBillingResults;
@@ -18,6 +19,7 @@ import org.vfeeg.eegfaktura.billing.security.Authority;
 import org.vfeeg.eegfaktura.billing.security.TenantContext;
 import org.vfeeg.eegfaktura.billing.service.BillingDocumentMailService;
 import org.vfeeg.eegfaktura.billing.service.EmailService;
+import org.vfeeg.eegfaktura.billing.service.MailDomainResolver;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -31,6 +33,8 @@ import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 /**
  * Base of the M5 concurrency and mail tests: M3's {@link BillingScenarioBase} plus the JVM-wide
@@ -52,6 +56,10 @@ public abstract class ConcurrencyAndMailBase extends BillingScenarioBase {
     @MockitoSpyBean
     protected BillingDocumentNumberRepository numberRepositorySpy;
 
+    /** The DNS behind the domain check: every domain has an MX unless a test says otherwise (no real DNS). */
+    @MockitoBean
+    protected MailDomainResolver domainResolver;
+
     @Autowired
     protected BillingDocumentMailService mailService;
     @Autowired
@@ -66,6 +74,7 @@ public abstract class ConcurrencyAndMailBase extends BillingScenarioBase {
 
     @BeforeEach
     void startPoolAndPurgeMail() throws Exception {
+        when(domainResolver.lookup(any())).thenReturn(MailDomainResolver.Answer.MX);
         pool = Executors.newCachedThreadPool(runnable -> {
             Thread thread = new Thread(runnable, "m5-worker");
             thread.setDaemon(true);
@@ -128,6 +137,14 @@ public abstract class ConcurrencyAndMailBase extends BillingScenarioBase {
                     .column("eec_email", "office@eeg.example"), "100");
         }
         return insert(world, false);
+    }
+
+    /** Switches the copy of the mails to the EEG of the current community (platform#252) on or off. */
+    protected void ccToEeg(boolean on) {
+        UUID id = billingConfigService.getByTenantId(tenant).getId();
+        org.vfeeg.eegfaktura.billing.model.BillingConfigDTO config = billingConfigService.get(id);
+        config.setCcToEeg(on);
+        billingConfigService.update(id, config);
     }
 
     /** A final run of {@code world}; asserts that it succeeded. */

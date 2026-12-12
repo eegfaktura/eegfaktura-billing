@@ -2,6 +2,7 @@ package org.vfeeg.eegfaktura.billing.repos;
 
 import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -28,6 +29,15 @@ public interface BillingRunRepository extends JpaRepository<BillingRun, UUID> {
             + " and b.runStatus = org.vfeeg.eegfaktura.billing.domain.BillingRunStatus.DONE"
             + " and exists (select d.id from BillingDocument d where d.billingRun = b)")
     List<BillingRun> findFinalRunsWithDocuments(@Param("tenantId") String tenantId);
+
+    /**
+     * Runs of the community (tenant compared case-insensitively) with at least one mailed document, newest mail run
+     * first: the send reports (platform#252). Runs mailed before the outcome was stored have none and are not listed.
+     */
+    @Query("select b from BillingRun b where upper(b.tenantId) = upper(:tenantId)"
+            + " and exists (select d.id from BillingDocument d where d.billingRun = b and d.mailOutcome is not null)"
+            + " order by b.mailStatusDateTime desc nulls first, b.dateCreated desc")
+    List<BillingRun> findMailReportRuns(@Param("tenantId") String tenantId, Pageable pageable);
 
     List<BillingRun> findByTenantIdAndClearingPeriodTypeAndClearingPeriodIdentifier(String tenantId,
                                                                                     String clearingPeriodType,

@@ -97,6 +97,13 @@ The container is accepting the following environment variables as configuration:
 * `MAIL_SMTP_AUTH` (default = true)
 * `MAIL_SMTP_STARTTLS_ENABLE` (default = false)
 * `MAIL_NO_REPLY_TO` e-mail address to use as sender for automated mails (default = no-reply@eegfaktura.at)
+* `BILLING_MAIL_DOMAIN_CHECK` (default = true) before a mail run, billing asks the DNS (MX, else A/AAAA) whether the
+  domain of each member address takes mail; an address whose domain surely does not (NXDOMAIN, nothing, Null-MX) is not
+  mailed and shows in the send report. A DNS timeout or error never stops a mail. A self-test (MX of the domain of
+  `MAIL_NO_REPLY_TO`) switches the check off for a run when the DNS cannot answer external names; an internal sender
+  domain without MX therefore makes every run `UNAVAILABLE`. `false` for networks that do not allow outgoing DNS
+  queries, and for test environments whose members use `example.com`/`.org`, `.local`, `.test` or `.invalid`
+  (Null-MX/NXDOMAIN: those mails would not be handed to e.g. Mailpit)
 * `JWT_PUBLICKEYFILE` full path to the JWT public key file, used to decrypt JWT tokens from header (default = /billing/zertifikat-pub.pem)
 * `LOG_FORMAT` `json` (default: one JSON object per line on stdout, flat ECS field names) or `text`
   (`EcsTextFormatter`: the same fields, masked the same way, as one plain line `@timestamp LEVEL logger: message key=value …`

@@ -1,13 +1,18 @@
 package org.vfeeg.eegfaktura.billing.repos;
 
+import jakarta.transaction.Transactional;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
+import org.vfeeg.eegfaktura.billing.domain.MailOutcome;
 
 
 public interface BillingDocumentRepository extends JpaRepository<BillingDocument, UUID> {
@@ -17,6 +22,15 @@ public interface BillingDocumentRepository extends JpaRepository<BillingDocument
                                                                                      LocalDate startDate,
                                                                                      LocalDate endDate);
     List<BillingDocument> findByBillingRunId(UUID billingRundId);
+    List<BillingDocument> findByBillingRunIdIn(Collection<UUID> billingRunIds);
+
+    /** Sets the outcome of the mail hand-over of one document without touching its other columns. */
+    @Modifying
+    @Transactional
+    @Query("update BillingDocument d set d.mailOutcome = :outcome, d.mailOutcomeAt = :at,"
+            + " d.mailOutcomeDetail = :detail where d.id = :id")
+    int updateMailOutcome(@Param("id") UUID id, @Param("outcome") MailOutcome outcome,
+                          @Param("at") OffsetDateTime at, @Param("detail") String detail);
     Integer deleteByBillingRunId(UUID billingRunId);
     boolean existsByBillingRunId(UUID billingRunId);
     boolean existsByBillingRunIdAndDocumentNumberIsNotNullAndDocumentNumberNot(UUID billingRunId, String documentNumber);

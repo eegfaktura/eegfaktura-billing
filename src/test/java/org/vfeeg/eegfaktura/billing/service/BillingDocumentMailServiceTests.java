@@ -1,5 +1,7 @@
 package org.vfeeg.eegfaktura.billing.service;
 
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import jakarta.mail.MessagingException;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,14 +12,19 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.env.MockEnvironment;
+import org.vfeeg.eegfaktura.billing.domain.BillingConfig;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentFile;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentType;
 import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 import org.vfeeg.eegfaktura.billing.domain.FileData;
+import org.vfeeg.eegfaktura.billing.domain.MailDomainCheck;
+import org.vfeeg.eegfaktura.billing.domain.MailOutcome;
 import org.vfeeg.eegfaktura.billing.logging.EcsJsonFormatter;
 import org.vfeeg.eegfaktura.billing.logging.EcsTextFormatter;
+import org.vfeeg.eegfaktura.billing.repos.BillingConfigRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentFileRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
@@ -25,11 +32,14 @@ import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
 import org.vfeeg.eegfaktura.billing.support.LogCapture;
 import org.vfeeg.eegfaktura.billing.util.AppProperties;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -47,8 +57,11 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -63,6 +76,7 @@ class BillingDocumentMailServiceTests {
     @Mock private BillingDocumentFileRepository billingDocumentFileRepository;
     @Mock private FileDataRepository fileDataRepository;
     @Mock private BillingRunRepository billingRunRepository;
+    @Mock private BillingConfigRepository billingConfigRepository;
     @Mock private BillingDocumentRepository billingDocumentRepository;
     // subject and text come from the EEG's mail text or the default (MailTemplateService, own tests); here the
     // service hands back a mail built from the values it gets, so the test sees what BillingDocumentMailService passes
@@ -73,12 +87,18 @@ class BillingDocumentMailServiceTests {
     private BillingDocumentMailService service;
     private BillingRun run;
     private final List<String> savedStatuses = new ArrayList<>();
+    /** Domains the stubbed DNS says take no mail. */
+    private final Set<String> noMailDomains = new HashSet<>();
     private final Map<UUID, UUID> fileDataIdByDocument = new HashMap<>();
 
     @BeforeEach
     void setUp() {
         service = new BillingDocumentMailService(emailService, billingDocumentFileRepository, fileDataRepository,
-                new AppProperties(), billingRunRepository, billingDocumentRepository, mailTemplateService);
+                new AppProperties(), billingRunRepository, billingDocumentRepository, mailTemplateService,
+                billingConfigRepository, StubDomains.checker(domain -> noMailDomains.contains(domain)
+                        ? MailDomainResolver.Answer.NO_MAIL : MailDomainResolver.Answer.MX));
+        lenient().when(billingConfigRepository.findFirstByTenantIdIgnoreCase("TE100100"))
+                .thenReturn(Optional.of(BillingConfig.builder().ccToEeg(true).build()));
         lenient().when(mailTemplateService.prepareForSend(anyString()))
                 .thenReturn(new MailTemplateService.Prepared(false, null, null, null, Map.of(), null));
         lenient().when(mailTemplateService.render(any(), anyMap(), eq(true))).thenAnswer(invocation -> {
@@ -118,6 +138,41 @@ class BillingDocumentMailServiceTests {
         assertThat(protocol, startsWith("Send mail start at "));
         assertThat(protocol, containsString("anna@example.at OK,"));
         assertThat(protocol, containsString("Send mail finished at "));
+    }
+
+    /** platform#252: without the setting (or without a config row) no cc; the document keeps its issuer mail. */
+    @Test
+    void noCopyToTheEegWhenTheSettingIsOffOrThereIsNoConfig() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(billingConfigRepository.findFirstByTenantIdIgnoreCase("TE100100"))
+                .thenReturn(Optional.of(BillingConfig.builder().ccToEeg(false).build()));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        verify(emailService).sendEmail(eq("no-reply@eegfaktura.at"), eq("anna@example.at"), isNull(), anyString(),
+                anyString(), anyList(), anyMap());
+        assertThat(anna.getIssuerMail(), is("office@eeg.at"));
+
+        when(billingConfigRepository.findFirstByTenantIdIgnoreCase("TE100100")).thenReturn(Optional.empty());
+        run.setMailStatus(null);
+        service.sendAllBillingDocuments(RUN_ID);
+        verify(emailService, times(2)).sendEmail(eq("no-reply@eegfaktura.at"), eq("anna@example.at"), isNull(),
+                anyString(), anyString(), anyList(), anyMap());
+    }
+
+    /** The setting is read once per mail run, at send time (not when the run was created). */
+    @Test
+    void theSettingIsReadOncePerRunAtSendTime() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        BillingDocument bert = document("bert@example.at", "Bert Muster", "002");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        verify(billingConfigRepository, times(1)).findFirstByTenantIdIgnoreCase("TE100100");
+        verify(emailService, times(2)).sendEmail(anyString(), anyString(), eq("office@eeg.at"), anyString(),
+                anyString(), anyList(), anyMap());
     }
 
     @Test
@@ -164,6 +219,205 @@ class BillingDocumentMailServiceTests {
         assertThat(protocol, not(containsString("FEHLER")));
     }
 
+    // ---- send outcome per document and the domain check (platform#252 stage 1) ----
+
+    private void outcome(BillingDocument document, MailOutcome outcome, String detail) {
+        verify(billingDocumentRepository).updateMailOutcome(eq(document.getId()), eq(outcome),
+                any(OffsetDateTime.class), eq(detail));
+    }
+
+    @Test
+    void handedOverIsRecordedWithoutDetailAndTheRunNamesTheDomainCheck() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.HANDED_OVER, null);
+        assertThat(run.getMailDomainCheck(), is(MailDomainCheck.CHECKED));
+    }
+
+    @Test
+    void droppedInvalidPartsAreInTheDetailOfAHandedOverDocument() throws Exception {
+        BillingDocument anna = document("anna@example.at;kaputt", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString(), anyList(), anyMap()))
+                .thenReturn(List.of("kaputt"));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.HANDED_OVER, "nicht versendet an: kaputt (ungültig)");
+    }
+
+    /** One of two addresses has a dead domain: the mail goes to the other one, the detail names the dropped one. */
+    @Test
+    void anAddressWithADeadDomainIsLeftOutAndTheMailGoesToTheOthers() throws Exception {
+        noMailDomains.add("tippfehler.example");
+        BillingDocument anna = document("anna@example.at; anna@tippfehler.example", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        verify(emailService).sendEmail(anyString(), eq("anna@example.at"), anyString(), anyString(), anyString(),
+                anyList(), anyMap());
+        outcome(anna, MailOutcome.HANDED_OVER, "nicht versendet an: anna@tippfehler.example (Domain nimmt keine "
+                + "Mails an)");
+        assertThat(protocol, containsString("OK (nicht zugestellt, Domain nimmt keine Mails an: "
+                + "anna@tippfehler.example),"));
+    }
+
+    /** The EEG's copy does not count for the member: a dead cc domain stays out of the detail, the protocol names it. */
+    @Test
+    void aDeadDomainOfTheEegCopyIsNotInTheMembersOutcome() throws Exception {
+        noMailDomains.add("eeg.at");
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        verify(emailService).sendEmail(anyString(), eq("anna@example.at"), eq(""), anyString(), anyString(),
+                anyList(), anyMap());
+        outcome(anna, MailOutcome.HANDED_OVER, null);
+        assertThat(protocol, containsString("anna@example.at OK (nicht zugestellt, Domain nimmt keine Mails an: "
+                + "office@eeg.at),"));
+    }
+
+    /** sendEmail reports rejected parts of to and cc together: the one of the cc is not the member's detail. */
+    @Test
+    void anInvalidPartOfTheEegCopyIsNotInTheMembersOutcome() throws Exception {
+        BillingDocument anna = document("anna@example.at;kaputt", "Anna Muster", "001");
+        anna.setIssuerMail("office@eeg.at;kaputt-cc");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString(), anyList(), anyMap()))
+                .thenReturn(List.of("kaputt", "kaputt-cc"));
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.HANDED_OVER, "nicht versendet an: kaputt (ungültig)");
+        assertThat(protocol, containsString("(nicht zugestellt an ungültige Adresse: kaputt;kaputt-cc)"));
+    }
+
+    @Test
+    void everyDomainDeadIsNotSentAndRecordedAsNoMailDomain() throws Exception {
+        noMailDomains.add("tippfehler.example");
+        BillingDocument anna = document("anna@tippfehler.example", "Anna Muster", "001");
+        BillingDocument bert = document("bert@example.at", "Bert Beispiel", "002");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert));
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        verify(emailService, never()).sendEmail(any(), eq("anna@tippfehler.example"), any(), any(), any(), any(),
+                any());
+        outcome(anna, MailOutcome.NO_MAIL_DOMAIN, "Domain nimmt keine Mails an - Tippfehler? "
+                + "(anna@tippfehler.example)");
+        outcome(bert, MailOutcome.HANDED_OVER, null);
+        // a member that was not mailed is a FEHLER line (before the domain check it was an OK line); the run is
+        // SENT because bert went out (a run where every member is on a dead domain ends FAILED)
+        assertThat(protocol, containsString("anna@tippfehler.example (MitgliedsNr 001, Anna Muster) FEHLER,"));
+        assertThat(run.getMailStatus(), is("SENT"));
+    }
+
+    /** R1: a failed outcome write for one document does not stop the mails of the others (nor end the run). */
+    @Test
+    void aFailedOutcomeWriteDoesNotStopTheRun() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        BillingDocument bert = document("bert@example.at", "Bert Beispiel", "002");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert));
+        doThrow(new IllegalStateException("db gone")).when(billingDocumentRepository)
+                .updateMailOutcome(eq(anna.getId()), any(), any(), any());
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        verify(emailService).sendEmail(anyString(), eq("bert@example.at"), anyString(), anyString(), anyString(),
+                anyList(), anyMap());
+        outcome(bert, MailOutcome.HANDED_OVER, null);
+        assertThat(protocol, containsString("bert@example.at OK,"));
+        assertThat(run.getMailStatus(), is("SENT"));
+    }
+
+    @Test
+    void aRunWhereEveryMemberIsOnADeadDomainEndsFailed() throws Exception {
+        noMailDomains.add("tippfehler.example");
+        BillingDocument anna = document("anna@tippfehler.example", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        assertThat(run.getMailStatus(), is("FAILED"));
+    }
+
+    @Test
+    void noValidAddressIsInvalidAddress() throws Exception {
+        BillingDocument anna = document("kaputt", "Anna Muster", "001");
+        BillingDocument bert = document(null, "Bert Beispiel", "002");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert));
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.INVALID_ADDRESS, "Keine gültige Empfängeradresse");
+        outcome(bert, MailOutcome.INVALID_ADDRESS, "Keine gültige Empfängeradresse");
+        verify(emailService, never()).sendEmail(any(), any(), any(), any(), any(), any(), any());
+        assertThat(protocol, containsString("kaputt (MitgliedsNr 001, Anna Muster) FEHLER,"));
+        assertThat(protocol, containsString("null (MitgliedsNr 002, Bert Beispiel) FEHLER,"));
+        assertThat(run.getMailStatus(), is("FAILED"));
+    }
+
+    /** The detail of a failed hand-over has no SMTP text (it names the recipient) and no stack trace. */
+    @Test
+    void failedHandOverIsRecordedWithAShortReasonWithoutTheSmtpText() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), eq("anna@example.at"), anyString(), anyString(), anyString(),
+                anyList(), anyMap()))
+                .thenThrow(new MessagingException("550 5.1.1 <anna@example.at>: Recipient address rejected"));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.FAILED, "Übergabe an den Mailserver fehlgeschlagen");
+    }
+
+    /** A transport error that arrives wrapped (cause chain) is still a failed hand-over, not a build problem. */
+    @Test
+    void aWrappedTransportErrorIsAFailedHandOver() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), eq("anna@example.at"), anyString(), anyString(), anyString(),
+                anyList(), anyMap()))
+                .thenThrow(new IllegalStateException("wrapped", new MessagingException("smtp down")));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.FAILED, "Übergabe an den Mailserver fehlgeschlagen");
+    }
+
+    @Test
+    void aDeadDomainIsAskedOncePerRun() throws Exception {
+        noMailDomains.add("tot.example");
+        List<String> asked = new ArrayList<>();
+        service = new BillingDocumentMailService(emailService, billingDocumentFileRepository, fileDataRepository,
+                new AppProperties(), billingRunRepository, billingDocumentRepository, mailTemplateService,
+                billingConfigRepository, StubDomains.checker(domain -> {
+                    asked.add(domain);
+                    return noMailDomains.contains(domain) ? MailDomainResolver.Answer.NO_MAIL
+                            : MailDomainResolver.Answer.MX;
+                }));
+        BillingDocument anna = document("anna@tot.example", "Anna Muster", "001");
+        BillingDocument bert = document("bert@tot.example", "Bert Beispiel", "002");
+        BillingDocument carol = document("carol@example.at", "Carol Beispiel", "003");
+        BillingDocument dora = document("dora@example.at", "Dora Beispiel", "004");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert, carol, dora));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        // the self-test (own sender domain), then every member domain and the cc domain once: the dead domain
+        // of two members is asked once
+        assertThat(asked, contains("eegfaktura.at", "tot.example", "example.at", "eeg.at"));
+        outcome(anna, MailOutcome.NO_MAIL_DOMAIN, "Domain nimmt keine Mails an - Tippfehler? "
+                + "(anna@tot.example)");
+        outcome(bert, MailOutcome.NO_MAIL_DOMAIN, "Domain nimmt keine Mails an - Tippfehler? "
+                + "(bert@tot.example)");
+    }
+
     @Test
     void oneFailingSendIsReportedWithParticipantAndTheOthersGoOut() throws Exception {
         BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
@@ -182,12 +436,11 @@ class BillingDocumentMailServiceTests {
     }
 
     /** Lines of BillingDocumentMailService's logger while sending the run. */
-    private List<ch.qos.logback.classic.spi.ILoggingEvent> sendAndCaptureLog() {
+    private List<ILoggingEvent> sendAndCaptureLog() {
         return LogCapture.during(BillingDocumentMailService.class, () -> service.sendAllBillingDocuments(RUN_ID));
     }
 
-    private static ch.qos.logback.classic.spi.ILoggingEvent failureLine(
-            List<ch.qos.logback.classic.spi.ILoggingEvent> lines) {
+    private static ILoggingEvent failureLine(List<ILoggingEvent> lines) {
         return lines.stream().filter(e -> e.getFormattedMessage().startsWith("Failed to send mail"))
                 .findFirst().orElseThrow();
     }
@@ -204,8 +457,8 @@ class BillingDocumentMailServiceTests {
                 anyList(), anyMap()))
                 .thenThrow(new MessagingException("550 5.1.1 <anna@example.at>: Recipient address rejected"));
 
-        ch.qos.logback.classic.spi.ILoggingEvent line = failureLine(sendAndCaptureLog());
-        org.springframework.mock.env.MockEnvironment environment = new org.springframework.mock.env.MockEnvironment();
+        ILoggingEvent line = failureLine(sendAndCaptureLog());
+        MockEnvironment environment = new MockEnvironment();
         String text = new EcsTextFormatter(environment).format(line);
         assertThat(text, containsString(": Failed to send mail (billingDocumentId=" + anna.getId()
                 + "): 550 5.1.1 <<email>>: Recipient address rejected"));
@@ -223,23 +476,23 @@ class BillingDocumentMailServiceTests {
         when(emailService.sendEmail(anyString(), eq("anna@example.at"), anyString(), anyString(), anyString(),
                 anyList(), anyMap())).thenThrow(new NullPointerException("no file"));
 
-        ch.qos.logback.classic.spi.ILoggingEvent line = failureLine(sendAndCaptureLog());
+        ILoggingEvent line = failureLine(sendAndCaptureLog());
         assertThat(line.getFormattedMessage(), is("Failed to send mail (billingDocumentId=" + anna.getId() + ")"));
         assertThat(line.getThrowableProxy().getClassName(), is(NullPointerException.class.getName()));
-        assertThat(ch.qos.logback.classic.spi.ThrowableProxyUtil.asString(line.getThrowableProxy()),
+        assertThat(ThrowableProxyUtil.asString(line.getThrowableProxy()),
                 not(containsString("anna@example.at")));
     }
 
     @Test
     void documentWithoutFileIsAFailureWithPlaceholders() throws Exception {
-        BillingDocument nobody = BillingDocument.builder().id(UUID.randomUUID()).recipientEmail(" ")
+        BillingDocument nobody = BillingDocument.builder().id(UUID.randomUUID()).recipientEmail("nobody@example.at")
                 .billingDocumentType(BillingDocumentType.INVOICE).build();
         when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(nobody));
         when(billingDocumentFileRepository.findByBillingDocumentId(nobody.getId())).thenReturn(List.of());
 
         String protocol = service.sendAllBillingDocuments(RUN_ID);
 
-        assertThat(protocol, containsString("  (MitgliedsNr -, -) FEHLER,"));
+        assertThat(protocol, containsString("nobody@example.at (MitgliedsNr -, -) FEHLER,"));
         verify(emailService, never()).sendEmail(any(), any(), any(), any(), any(), any(), any());
     }
 

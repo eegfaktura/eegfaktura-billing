@@ -8,7 +8,42 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Added
+- **Send report, stage 1** (platform#252): every mail run now stores the outcome per document
+  (`billing_document.mail_outcome` = `HANDED_OVER`, `INVALID_ADDRESS`, `NO_MAIL_DOMAIN` or `FAILED`, with
+  `mail_outcome_at` and a short German `mail_outcome_detail`; a new send overwrites) and the state of the domain check
+  per run (`billing_run.mail_domain_check` = `CHECKED`, `UNAVAILABLE`, `OFF`), Flyway `V1_23`. New endpoint
+  `GET /api/billingRuns/tenant/{tenantId}/mailReports` (tenant checked like `settlementState`): the last 20 runs of
+  the community that have at least one outcome, newest first, with counts and the `problems` (documents not handed
+  over, and handed over with address parts left out). Runs mailed before this release have no outcome and are not
+  listed. **Contract change for eegfaktura-web** (new endpoint, new fields below). Delivery status of the receiving
+  mail server (stage 2) is not part of this.
+- **Domain check before sending** (platform#252): before a mail run billing asks the DNS per distinct domain, once per
+  run, whether it takes mail (MX, else A/AAAA; NXDOMAIN, neither, or a Null-MX = no). Only a sure "no" keeps an address
+  back (outcome `NO_MAIL_DOMAIN`, or the address is left out of a list); a timeout or DNS error never stops a mail.
+  A self-test per run (MX of the domain of `MAIL_NO_REPLY_TO`) switches the check off for that run (`UNAVAILABLE`)
+  where the DNS cannot answer external names. JDK only (JNDI DNS provider, in the runtime image), no new dependency.
+  **New environment variable `BILLING_MAIL_DOMAIN_CHECK`** (default `true`; `false` = `OFF`, for networks that do not
+  allow outgoing DNS queries), see the README.
+- **Billing settings `ccToEeg` and `printIssuerPhone`** (platform#252, platform#305; `billing_config.cc_to_eeg` default
+  false, `print_issuer_phone` default true, Flyway `V1_23`), in the `BillingConfig` GET/PUT. **Contract change for
+  eegfaktura-web:** a PUT without one of the two fields keeps the stored value (an older web does not send them).
+
 ### Changed
+- **Copy of the billing mails to the EEG only with `ccToEeg`** (platform#252). Until now every mail went to the member
+  with the EEG's address (`issuer_mail` of the document) in Cc. Now the Cc is set only when the setting is on; it is
+  read once per mail run at send time. **Behaviour change for all existing EEGs:** the setting starts off, so the copy
+  stops with this release (announce it). The address stored on the document, and so on the PDF, is unchanged.
+- **EEG phone number only with `printIssuerPhone`** (platform#305). When the setting is off, new documents are created
+  without phone number (PDF and the contact block of the mail). Existing documents are unchanged; the default is on.
+- A member whose addresses are all invalid, or all on a domain without mail, is no longer passed to the mail server
+  (before: an error on the first, a bounce on the second). In the text protocol a member whose only address is on a dead
+  domain is now an `FEHLER` line (before: `OK`, the mail bounced later), and a run in which every member is on a dead
+  domain now ends `FAILED` (before: `SENT`), so it can be sent again. A dropped part of an address list adds
+  `(nicht zugestellt, Domain nimmt keine Mails an: …)` to the protocol line. **Test and staging environments:** set
+  `BILLING_MAIL_DOMAIN_CHECK=false` when the members use `example.com`/`.org`, `.local`, `.test` or `.invalid`
+  (Null-MX/NXDOMAIN: those mails would not reach e.g. Mailpit). The self-test uses the domain of the no-reply sender
+  (`MAIL_NO_REPLY_TO`): an internal sender domain without MX makes every run `UNAVAILABLE` (no check).
 - **CI: the security scan restores the sbt cache** (shared `security-scan.yml`, synced from eegfaktura-testbench). Its
   "Build dependencies" job started sbt without a cache and fetched sbt and the build's plugins from Maven Central on every
   run (HTTP 429 in eda-xp on 2026-12-06); it now restores the repository's sbt cache, read only. The m2 cache key also
