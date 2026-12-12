@@ -129,8 +129,9 @@ public class BillingDocumentMailService {
      * Sends one document. Subject and text come from the EEG's mail text (or the default), with the
      * placeholder values escaped; the document PDF is always attached. Reports in the dispatch which address
      * parts were left out and whether the stored text could not be rendered and the default was sent instead.
-     * Returns the outcome: NO_MAIL_DOMAIN or INVALID_ADDRESS (nothing sent, no address in the detail) when no
-     * deliverable recipient address is left, else HANDED_OVER with the detail of the parts left out. Throws only
+     * Returns the outcome: NO_MAIL_DOMAIN (nothing sent, the detail lists the addresses without mail domain) or
+     * INVALID_ADDRESS (nothing sent, no address in the detail) when no deliverable recipient address is left, else
+     * HANDED_OVER with the detail of the parts left out. Throws only
      * for real failures.
      */
     private Outcome createAndSendMail(BillingDocument billingDocument, MailTemplateService.Prepared prepared,
@@ -144,7 +145,7 @@ public class BillingDocumentMailService {
                         .anyMatch(EmailAddressUtil::isValid);
                 return anyValid
                         ? new Outcome(MailOutcome.NO_MAIL_DOMAIN, NO_MAIL_DOMAIN_TEXT + " - Tippfehler? ("
-                                + String.join(", ", dispatch.noMailDomain) + ")")
+                                + String.join(", ", dispatch.noMailDomain.stream().distinct().toList()) + ")")
                         : new Outcome(MailOutcome.INVALID_ADDRESS, "Keine gültige Empfängeradresse");
             }
             // the EEG's copy only when it switched it on (platform#252); the address on the document stays (PDF)

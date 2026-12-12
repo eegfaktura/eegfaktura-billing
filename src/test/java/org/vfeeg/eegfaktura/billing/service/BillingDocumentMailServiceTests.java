@@ -316,6 +316,18 @@ class BillingDocumentMailServiceTests {
     }
 
     @Test
+    void aRepeatedDeadAddressIsNamedOnceInTheNoMailDomainDetail() throws Exception {
+        noMailDomains.add("tippfehler.example");
+        BillingDocument anna = document("anna@tippfehler.example;anna@tippfehler.example", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.NO_MAIL_DOMAIN, "Domain nimmt keine Mails an - Tippfehler? "
+                + "(anna@tippfehler.example)");
+    }
+
+    @Test
     void everyDomainDeadIsNotSentAndRecordedAsNoMailDomain() throws Exception {
         noMailDomains.add("tippfehler.example");
         BillingDocument anna = document("anna@tippfehler.example", "Anna Muster", "001");
