@@ -56,6 +56,10 @@ public class BillingRun {
     @Column
     private LocalDateTime mailStatusDateTime;
 
+    /** CHECKED, UNAVAILABLE or OFF: the domain check of the last mail run (platform#252); null before it. */
+    @Column
+    private String mailDomainCheck;
+
     @Column
     private String sepaStatus;
 

@@ -73,7 +73,8 @@ class BillingDocumentMailServiceTest {
                 mock(BillingMasterdataRepository.class), mock(BillingConfigRepository.class), emailService,
                 new AppProperties(), mock(jakarta.persistence.EntityManager.class));
         service = new BillingDocumentMailService(emailService, documentFileRepository, fileDataRepository,
-                new AppProperties(), runRepository, documentRepository, mailTemplateService, configRepository);
+                new AppProperties(), runRepository, documentRepository, mailTemplateService, configRepository,
+                StubDomains.checker(domain -> MailDomainResolver.Answer.MX));
         when(configRepository.findFirstByTenantIdIgnoreCase(TENANT))
                 .thenReturn(Optional.of(BillingConfig.builder().ccToEeg(true).build()));
 
