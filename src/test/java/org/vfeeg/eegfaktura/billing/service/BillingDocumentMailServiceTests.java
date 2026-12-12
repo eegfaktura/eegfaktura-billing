@@ -261,6 +261,37 @@ class BillingDocumentMailServiceTests {
                 + "anna@tippfehler.example),"));
     }
 
+    /** The EEG's copy does not count for the member: a dead cc domain stays out of the detail, the protocol names it. */
+    @Test
+    void aDeadDomainOfTheEegCopyIsNotInTheMembersOutcome() throws Exception {
+        noMailDomains.add("eeg.at");
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        verify(emailService).sendEmail(anyString(), eq("anna@example.at"), eq(""), anyString(), anyString(),
+                anyList(), anyMap());
+        outcome(anna, MailOutcome.HANDED_OVER, null);
+        assertThat(protocol, containsString("anna@example.at OK (nicht zugestellt, Domain nimmt keine Mails an: "
+                + "office@eeg.at),"));
+    }
+
+    /** sendEmail reports rejected parts of to and cc together: the one of the cc is not the member's detail. */
+    @Test
+    void anInvalidPartOfTheEegCopyIsNotInTheMembersOutcome() throws Exception {
+        BillingDocument anna = document("anna@example.at;kaputt", "Anna Muster", "001");
+        anna.setIssuerMail("office@eeg.at;kaputt-cc");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString(), anyList(), anyMap()))
+                .thenReturn(List.of("kaputt", "kaputt-cc"));
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.HANDED_OVER, "nicht zugestellt an: kaputt (ungültig)");
+        assertThat(protocol, containsString("(nicht zugestellt an ungültige Adresse: kaputt;kaputt-cc)"));
+    }
+
     @Test
     void everyDomainDeadIsNotSentAndRecordedAsNoMailDomain() throws Exception {
         noMailDomains.add("tippfehler.example");

@@ -98,11 +98,30 @@ public class BillingDocumentMailService {
         }
     }
 
-    /** What createAndSendMail reports besides the return value: address parts that did not go out, and why. */
+    /**
+     * What createAndSendMail reports besides the return value: address parts that did not go out, and why. The parts
+     * of the EEG's copy (cc) are kept apart: they belong to the run protocol only, not to the member's outcome.
+     */
     private static final class Dispatch {
         final List<String> invalid = new ArrayList<>();
         final List<String> noMailDomain = new ArrayList<>();
+        final List<String> ccInvalid = new ArrayList<>();
+        final List<String> ccNoMailDomain = new ArrayList<>();
         boolean fellBack;
+
+        List<String> allInvalid() {
+            return concat(invalid, ccInvalid);
+        }
+
+        List<String> allNoMailDomain() {
+            return concat(noMailDomain, ccNoMailDomain);
+        }
+
+        private static List<String> concat(List<String> first, List<String> second) {
+            List<String> all = new ArrayList<>(first);
+            all.addAll(second);
+            return all;
+        }
 
         String detail() {
             if (invalid.isEmpty() && noMailDomain.isEmpty()) {
@@ -125,7 +144,7 @@ public class BillingDocumentMailService {
 
         try {
             // addresses first: nothing is built for a member without a deliverable address
-            String to = deliverable(billingDocument.getRecipientEmail(), domains, dispatch);
+            String to = deliverable(billingDocument.getRecipientEmail(), domains, dispatch.noMailDomain);
             if (EmailAddressUtil.normalize(to).stream().noneMatch(EmailAddressUtil::isValid)) {
                 boolean anyValid = EmailAddressUtil.normalize(billingDocument.getRecipientEmail()).stream()
                         .anyMatch(EmailAddressUtil::isValid);
@@ -135,7 +154,7 @@ public class BillingDocumentMailService {
                         : new MailNotSentException(MailOutcome.INVALID_ADDRESS, "Keine gültige Empfängeradresse");
             }
             // the EEG's copy only when it switched it on (platform#252); the address on the document stays (PDF)
-            String cc = ccToEeg ? deliverable(billingDocument.getIssuerMail(), domains, dispatch) : null;
+            String cc = ccToEeg ? deliverable(billingDocument.getIssuerMail(), domains, dispatch.ccNoMailDomain) : null;
 
             List<BillingDocumentFile> billingDocumentFiles = billingDocumentFileRepository.findByBillingDocumentId(
                     billingDocument.getId()
@@ -173,8 +192,12 @@ public class BillingDocumentMailService {
             // the valid recipients. Reporting them as FEHLER would trigger
             // manual re-sends (duplicate invoices); they surface as a
             // warning in the run protocol instead.
-            dispatch.invalid.addAll(emailService.sendEmail(
-                    from, to, cc, mail.subject(), mail.html(), mail.inlineImages(), attachments));
+            List<String> toParts = EmailAddressUtil.normalize(to);
+            for (String rejected : emailService.sendEmail(
+                    from, to, cc, mail.subject(), mail.html(), mail.inlineImages(), attachments)) {
+                // sendEmail reports the parts of to and cc together
+                (toParts.contains(rejected) ? dispatch.invalid : dispatch.ccInvalid).add(rejected);
+            }
         } catch (MailNotSentException e) {
             throw e;
         } catch (Exception e) {
@@ -186,15 +209,15 @@ public class BillingDocumentMailService {
 
     /**
      * The ';'-separated list without the valid addresses whose domain surely takes no mail (collected in the
-     * dispatch); invalid parts stay, the mail sender reports them.
+     * given list); invalid parts stay, the mail sender reports them.
      */
-    private static String deliverable(String raw, MailDomainChecker.Run domains, Dispatch dispatch) {
+    private static String deliverable(String raw, MailDomainChecker.Run domains, List<String> noMailDomain) {
         List<String> keep = new ArrayList<>();
         for (String part : EmailAddressUtil.normalize(raw)) {
             if (!EmailAddressUtil.isValid(part) || domains.acceptsMail(part)) {
                 keep.add(part);
             } else {
-                dispatch.noMailDomain.add(part);
+                noMailDomain.add(part);
             }
         }
         return String.join(";", keep);
@@ -282,15 +305,15 @@ public class BillingDocumentMailService {
                     sent++;
                     outcome = new Outcome(MailOutcome.HANDED_OVER, dispatch.detail());
                     sendProtocolStringBuilder.append(billingDocument.getRecipientEmail()).append(" OK");
-                    if (!dispatch.invalid.isEmpty()) {
+                    if (!dispatch.allInvalid().isEmpty()) {
                         // Delivered, but some address parts (e.g. an invalid cc)
                         // were dropped — warn without flagging the send as failed.
                         sendProtocolStringBuilder.append(" (nicht zugestellt an ungültige Adresse: ")
-                                .append(String.join(";", dispatch.invalid)).append(")");
+                                .append(String.join(";", dispatch.allInvalid())).append(")");
                     }
-                    if (!dispatch.noMailDomain.isEmpty()) {
+                    if (!dispatch.allNoMailDomain().isEmpty()) {
                         sendProtocolStringBuilder.append(" (nicht zugestellt, ").append(NO_MAIL_DOMAIN_TEXT)
-                                .append(": ").append(String.join(";", dispatch.noMailDomain)).append(")");
+                                .append(": ").append(String.join(";", dispatch.allNoMailDomain())).append(")");
                     }
                     sendProtocolStringBuilder.append(",");
                 } catch (Exception e) {
