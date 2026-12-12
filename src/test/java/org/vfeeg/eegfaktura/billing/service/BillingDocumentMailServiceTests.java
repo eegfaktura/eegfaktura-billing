@@ -370,6 +370,20 @@ class BillingDocumentMailServiceTests {
         outcome(anna, MailOutcome.FAILED, "Übergabe an den Mailserver fehlgeschlagen");
     }
 
+    /** A transport error that arrives wrapped (cause chain) is still a failed hand-over, not a build problem. */
+    @Test
+    void aWrappedTransportErrorIsAFailedHandOver() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), eq("anna@example.at"), anyString(), anyString(), anyString(),
+                anyList(), anyMap()))
+                .thenThrow(new IllegalStateException("wrapped", new MessagingException("smtp down")));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.FAILED, "Übergabe an den Mailserver fehlgeschlagen");
+    }
+
     @Test
     void aDeadDomainIsAskedOncePerRun() throws Exception {
         java.util.List<String> asked = new ArrayList<>();

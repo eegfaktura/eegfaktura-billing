@@ -225,9 +225,17 @@ public class BillingDocumentMailService {
 
     /** Short reason of a failed hand-over for the EEG: no SMTP text (it names the recipient), no stack. */
     private static String failureDetail(Exception e) {
-        Throwable cause = e.getCause() != null ? e.getCause() : e;
-        return cause instanceof MessagingException || cause instanceof MailException
-                ? "Übergabe an den Mailserver fehlgeschlagen" : "Mail konnte nicht erstellt werden";
+        return isSmtpFailure(e) ? "Übergabe an den Mailserver fehlgeschlagen" : "Mail konnte nicht erstellt werden";
+    }
+
+    /** True if the exception or one of its causes is a mail transport error (it names the recipient). */
+    private static boolean isSmtpFailure(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof MessagingException || t instanceof MailException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void recordOutcome(BillingDocument billingDocument, Outcome outcome) {
@@ -243,7 +251,7 @@ public class BillingDocumentMailService {
      */
     private static void logSendFailure(BillingDocument billingDocument, Exception e) {
         Throwable cause = e.getCause() != null ? e.getCause() : e;
-        if (cause instanceof MessagingException || cause instanceof MailException) {
+        if (isSmtpFailure(cause)) {
             log.atError().addKeyValue("error.type", cause.getClass().getName())
                     .log("Failed to send mail (billingDocumentId={}): {}", billingDocument.getId(),
                             cause.getMessage());
