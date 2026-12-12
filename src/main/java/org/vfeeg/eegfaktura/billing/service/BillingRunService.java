@@ -1,15 +1,22 @@
 package org.vfeeg.eegfaktura.billing.service;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import jakarta.transaction.Transactional;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
 import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
+import org.vfeeg.eegfaktura.billing.domain.MailOutcome;
 import org.vfeeg.eegfaktura.billing.model.BillingRunDTO;
+import org.vfeeg.eegfaktura.billing.model.MailReportDTO;
 import org.vfeeg.eegfaktura.billing.model.SettlementState;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentFileRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentItemRepository;
@@ -31,6 +38,9 @@ public class BillingRunService {
 
         public RunNotDeletableException() { super(HttpStatus.CONFLICT, MESSAGE); }
     }
+
+    /** Most send reports the endpoint returns. */
+    static final int MAIL_REPORTS = 20;
 
     /** Document number of an INFO document, also in a preview: no number that was issued. */
     private static final String NO_NUMBER = "-";
@@ -75,6 +85,42 @@ public class BillingRunService {
         state.setRunningPeriods(periods(
                 billingRunRepository.findByTenantIdIgnoreCaseAndRunStatus(tenantId, BillingRunStatus.RUNNING)));
         return state;
+    }
+
+    /**
+     * Send reports of the community, newest mail run first, at most {@link #MAIL_REPORTS}: the runs with at least one
+     * stored outcome. {@code problems} are the documents that were not handed over plus those handed over with address
+     * parts left out.
+     */
+    public List<MailReportDTO> findMailReports(final String tenantId) {
+        final List<BillingRun> runs = billingRunRepository.findMailReportRuns(tenantId,
+                PageRequest.of(0, MAIL_REPORTS));
+        if (runs.isEmpty()) {
+            return List.of();
+        }
+        final Map<UUID, List<BillingDocument>> documentsByRun = billingDocumentRepository
+                .findByBillingRunIdIn(runs.stream().map(BillingRun::getId).toList()).stream()
+                .collect(Collectors.groupingBy(document -> document.getBillingRun().getId()));
+        return runs.stream().map(run -> {
+            final List<BillingDocument> documents = documentsByRun.getOrDefault(run.getId(), List.of());
+            final List<MailReportDTO.Problem> problems = documents.stream()
+                    .filter(d -> d.getMailOutcome() != null)
+                    .filter(d -> d.getMailOutcome() != MailOutcome.HANDED_OVER
+                            || (d.getMailOutcomeDetail() != null && !d.getMailOutcomeDetail().isBlank()))
+                    .sorted(Comparator.comparing(BillingDocument::getRecipientParticipantNumber,
+                                    Comparator.nullsLast(Comparator.naturalOrder()))
+                            .thenComparing(BillingDocument::getRecipientName,
+                                    Comparator.nullsLast(Comparator.naturalOrder())))
+                    .map(d -> new MailReportDTO.Problem(d.getRecipientParticipantNumber(), d.getRecipientName(),
+                            d.getRecipientEmail(), d.getMailOutcome().name(), d.getMailOutcomeDetail()))
+                    .toList();
+            return new MailReportDTO(run.getId(), run.getClearingPeriodType(), run.getClearingPeriodIdentifier(),
+                    run.getMailStatus(), run.getMailStatusDateTime(), run.getMailDomainCheck(), documents.size(),
+                    (int) documents.stream().filter(d -> d.getMailOutcome() == MailOutcome.HANDED_OVER).count(),
+                    (int) documents.stream().filter(d -> d.getMailOutcome() != null
+                            && d.getMailOutcome() != MailOutcome.HANDED_OVER).count(),
+                    problems);
+        }).toList();
     }
 
     private static List<String> periods(final List<BillingRun> runs) {
