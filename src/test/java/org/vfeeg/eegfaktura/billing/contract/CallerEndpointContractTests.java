@@ -76,9 +76,9 @@ class CallerEndpointContractTests {
         Set<String> v3 = routes("eegfaktura-v3");
         Set<String> all = new TreeSet<>(web);
         all.addAll(v3);
-        assertThat(web, hasSize(19));
+        assertThat(web, hasSize(20));
         assertThat(v3, hasSize(20));
-        assertThat(all, hasSize(22));
+        assertThat(all, hasSize(23));
     }
 
     @Test
