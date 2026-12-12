@@ -306,7 +306,8 @@ class BillingDocumentMailServiceTests {
         outcome(anna, MailOutcome.NO_MAIL_DOMAIN, "Domain nimmt keine Mails an - Tippfehler? "
                 + "(anna@tippfehler.example)");
         outcome(bert, MailOutcome.HANDED_OVER, null);
-        // the text protocol is unchanged: a member that was not mailed is a FEHLER line, the run is SENT
+        // a member that was not mailed is a FEHLER line (before the domain check it was an OK line); the run is
+        // SENT because bert went out (a run where every member is on a dead domain ends FAILED)
         assertThat(protocol, containsString("anna@tippfehler.example (MitgliedsNr 001, Anna Muster) FEHLER,"));
         assertThat(run.getMailStatus(), is("SENT"));
     }
@@ -327,6 +328,17 @@ class BillingDocumentMailServiceTests {
         outcome(bert, MailOutcome.HANDED_OVER, null);
         assertThat(protocol, containsString("bert@example.at OK,"));
         assertThat(run.getMailStatus(), is("SENT"));
+    }
+
+    @Test
+    void aRunWhereEveryMemberIsOnADeadDomainEndsFailed() throws Exception {
+        noMailDomains.add("tippfehler.example");
+        BillingDocument anna = document("anna@tippfehler.example", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        assertThat(run.getMailStatus(), is("FAILED"));
     }
 
     @Test

@@ -37,9 +37,13 @@ this changelog highlights the changes relevant for overview and operations.
 - **EEG phone number only with `printIssuerPhone`** (platform#305). When the setting is off, new documents are created
   without phone number (PDF and the contact block of the mail). Existing documents are unchanged; the default is on.
 - A member whose addresses are all invalid, or all on a domain without mail, is no longer passed to the mail server
-  (before: an error on the first, a bounce on the second); the text protocol and the run status are unchanged (an
-  `FEHLER` line as before), a dropped part of an address list adds `(nicht zugestellt, Domain nimmt keine Mails an: …)`
-  to the protocol line.
+  (before: an error on the first, a bounce on the second). In the text protocol a member whose only address is on a dead
+  domain is now an `FEHLER` line (before: `OK`, the mail bounced later), and a run in which every member is on a dead
+  domain now ends `FAILED` (before: `SENT`), so it can be sent again. A dropped part of an address list adds
+  `(nicht zugestellt, Domain nimmt keine Mails an: …)` to the protocol line. **Test and staging environments:** set
+  `BILLING_MAIL_DOMAIN_CHECK=false` when the members use `example.com`/`.org`, `.local`, `.test` or `.invalid`
+  (Null-MX/NXDOMAIN: those mails would not reach e.g. Mailpit). The self-test uses the domain of the no-reply sender
+  (`MAIL_NO_REPLY_TO`): an internal sender domain without MX makes every run `UNAVAILABLE` (no check).
 - **CI: the security scan restores the sbt cache** (shared `security-scan.yml`, synced from eegfaktura-testbench). Its
   "Build dependencies" job started sbt without a cache and fetched sbt and the build's plugins from Maven Central on every
   run (HTTP 429 in eda-xp on 2026-12-06); it now restores the repository's sbt cache, read only. The m2 cache key also
