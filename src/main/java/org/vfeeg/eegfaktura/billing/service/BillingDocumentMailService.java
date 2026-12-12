@@ -99,7 +99,7 @@ public class BillingDocumentMailService {
     }
 
     /**
-     * What createAndSendMail reports besides the return value: address parts that did not go out, and why. The parts
+     * What createAndSendMail reports to its caller: address parts that did not go out, and why. The parts
      * of the EEG's copy (cc) are kept apart: they belong to the run protocol only, not to the member's outcome.
      */
     private static final class Dispatch {
@@ -136,8 +136,9 @@ public class BillingDocumentMailService {
 
     /**
      * Sends one document. Subject and text come from the EEG's mail text (or the default), with the
-     * placeholder values escaped; the document PDF is always attached. Returns true if the stored
-     * text could not be rendered for this document and the default was sent instead.
+     * placeholder values escaped; the document PDF is always attached. Reports in the dispatch which address
+     * parts were left out and whether the stored text could not be rendered and the default was sent instead.
+     * Throws {@link MailNotSentException} (outcome, no address) when no deliverable recipient address is left.
      */
     private void createAndSendMail(BillingDocument billingDocument, MailTemplateService.Prepared prepared,
                                    boolean ccToEeg, MailDomainChecker.Run domains, Dispatch dispatch) {
