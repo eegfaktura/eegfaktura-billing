@@ -94,6 +94,20 @@ public class BillingRunService {
     public List<MailReportDTO> findMailReports(final String tenantId) {
         final List<BillingRun> runs = billingRunRepository.findMailReportRuns(tenantId,
                 PageRequest.of(0, MAIL_REPORTS));
+        return toMailReports(runs);
+    }
+
+    /**
+     * The send report of one run, the same entry as in {@link #findMailReports}; {@link NotFoundException} when no
+     * document of the run has an outcome. The caller checks the tenant.
+     */
+    public MailReportDTO findMailReport(final UUID billingRunId) {
+        final BillingRun run = billingRunRepository.findMailReportRun(billingRunId)
+                .orElseThrow(NotFoundException::new);
+        return toMailReports(List.of(run)).get(0);
+    }
+
+    private List<MailReportDTO> toMailReports(final List<BillingRun> runs) {
         if (runs.isEmpty()) {
             return List.of();
         }

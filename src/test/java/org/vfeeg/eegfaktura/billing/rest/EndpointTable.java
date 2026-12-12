@@ -33,11 +33,12 @@ public final class EndpointTable {
     static final String JOINING_FEE_RECORD = "/api/billingDocuments/tenant/{tenantId}/participants/{participantId}/joiningFee";
 
     public static final List<Endpoint> ALL = List.of(
-            // BillingRunResource (10)
+            // BillingRunResource (11)
             row(BillingRunResource.class, GET, RUNS + "/{tenantId}/{clearingPeriodType}/{clearingPeriodIdentifier}",
                     PATH_TENANT, 200),
             row(BillingRunResource.class, GET, RUNS + "/tenant/{tenantId}/settlementState", PATH_TENANT, 200),
             row(BillingRunResource.class, GET, RUNS + "/tenant/{tenantId}/mailReports", PATH_TENANT, 200),
+            row(BillingRunResource.class, GET, RUNS + "/{id}/mailReport", ID, 200),
             row(BillingRunResource.class, GET, RUNS + "/{id}", ID, 200),
             row(BillingRunResource.class, GET, RUNS + "/{id}/participantAmounts", ID, 200),
             row(BillingRunResource.class, GET, RUNS + "/{id}/billingDocuments", ID, 200),
