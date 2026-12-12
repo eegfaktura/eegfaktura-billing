@@ -53,6 +53,7 @@ import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -276,6 +277,24 @@ class BillingDocumentMailServiceTests {
         outcome(bert, MailOutcome.HANDED_OVER, null);
         // the text protocol is unchanged: a member that was not mailed is a FEHLER line, the run is SENT
         assertThat(protocol, containsString("anna@tippfehler.example (MitgliedsNr 001, Anna Muster) FEHLER,"));
+        assertThat(run.getMailStatus(), is("SENT"));
+    }
+
+    /** R1: a failed outcome write for one document does not stop the mails of the others (nor end the run). */
+    @Test
+    void aFailedOutcomeWriteDoesNotStopTheRun() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        BillingDocument bert = document("bert@example.at", "Bert Beispiel", "002");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert));
+        doThrow(new IllegalStateException("db gone")).when(billingDocumentRepository)
+                .updateMailOutcome(eq(anna.getId()), any(), any(), any());
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        verify(emailService).sendEmail(anyString(), eq("bert@example.at"), anyString(), anyString(), anyString(),
+                anyList(), anyMap());
+        outcome(bert, MailOutcome.HANDED_OVER, null);
+        assertThat(protocol, containsString("bert@example.at OK,"));
         assertThat(run.getMailStatus(), is("SENT"));
     }
 

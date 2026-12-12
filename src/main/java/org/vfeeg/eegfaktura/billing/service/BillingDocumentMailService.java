@@ -310,7 +310,13 @@ public class BillingDocumentMailService {
                             .append(", ").append(Objects.toString(billingDocument.getRecipientName(), "-")).append(")")
                             .append(" FEHLER,");
                 }
-                recordOutcome(billingDocument, outcome);
+                try {
+                    recordOutcome(billingDocument, outcome);
+                } catch (RuntimeException e) {
+                    // the mail is out (or not) either way: a failed write must not stop the other members' mails
+                    log.warn("Mail outcome not stored (billingDocumentId={}): {}", billingDocument.getId(),
+                            e.getClass().getName());
+                }
             }
             return finishMailRun(billingRun, sent > 0 || nothingToSend, templateFallbackNoted,
                     sendProtocolStringBuilder);
