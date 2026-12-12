@@ -45,6 +45,7 @@ class BillingMailDeliveryTests extends ConcurrencyAndMailBase {
     @Test
     void documentGoesOutWithPdfAndFixedFooter() throws Exception {
         UUID runId = finalRun(members(MEMBER_1));
+        ccToEeg(true);
 
         String protocol = mailService.sendAllBillingDocuments(runId);
 
@@ -82,10 +83,29 @@ class BillingMailDeliveryTests extends ConcurrencyAndMailBase {
         assertThat(run.getSendMailProtocol(), is(protocol));
     }
 
+    /** platform#252: no copy to the EEG by default; the setting is read at send time, not when the run was made. */
+    @Test
+    void copyToTheEegOnlyWhenSwitchedOnAtSendTime() throws Exception {
+        UUID runId = finalRun(members(MEMBER_1));
+
+        mailService.sendAllBillingDocuments(runId);
+
+        assertThat(receivedBy(MEMBER_1), arrayWithSize(1));
+        assertThat(receivedBy(MEMBER_1)[0].getRecipients(MimeMessage.RecipientType.CC), is((Object) null));
+        assertThat(receivedBy(COMMUNITY), arrayWithSize(0));
+
+        // switched on after the run was created, and a failed run may be sent again: now with the copy
+        jdbc.update("update billing_run set mail_status = null where id = ?", runId);
+        ccToEeg(true);
+        mailService.sendAllBillingDocuments(runId);
+        assertThat(receivedBy(COMMUNITY), arrayWithSize(1));
+    }
+
     /** Valid parts are delivered, invalid ones reported; a member without any valid address is an error line. */
     @Test
     void invalidAddressesAreReportedAndValidOnesDelivered() throws Exception {
         UUID runId = finalRun(members(MEMBER_1 + "; kein-gueltiger-eintrag", "kaputt"));
+        ccToEeg(true);
 
         String protocol = mailService.sendAllBillingDocuments(runId);
 

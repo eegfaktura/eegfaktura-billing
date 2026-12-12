@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.vfeeg.eegfaktura.billing.domain.BillingConfig;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentFile;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentType;
@@ -18,6 +19,7 @@ import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 import org.vfeeg.eegfaktura.billing.domain.FileData;
 import org.vfeeg.eegfaktura.billing.logging.EcsJsonFormatter;
 import org.vfeeg.eegfaktura.billing.logging.EcsTextFormatter;
+import org.vfeeg.eegfaktura.billing.repos.BillingConfigRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentFileRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
@@ -47,8 +49,10 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -63,6 +67,7 @@ class BillingDocumentMailServiceTests {
     @Mock private BillingDocumentFileRepository billingDocumentFileRepository;
     @Mock private FileDataRepository fileDataRepository;
     @Mock private BillingRunRepository billingRunRepository;
+    @Mock private BillingConfigRepository billingConfigRepository;
     @Mock private BillingDocumentRepository billingDocumentRepository;
     // subject and text come from the EEG's mail text or the default (MailTemplateService, own tests); here the
     // service hands back a mail built from the values it gets, so the test sees what BillingDocumentMailService passes
@@ -78,7 +83,10 @@ class BillingDocumentMailServiceTests {
     @BeforeEach
     void setUp() {
         service = new BillingDocumentMailService(emailService, billingDocumentFileRepository, fileDataRepository,
-                new AppProperties(), billingRunRepository, billingDocumentRepository, mailTemplateService);
+                new AppProperties(), billingRunRepository, billingDocumentRepository, mailTemplateService,
+                billingConfigRepository);
+        lenient().when(billingConfigRepository.findFirstByTenantIdIgnoreCase("TE100100"))
+                .thenReturn(Optional.of(BillingConfig.builder().ccToEeg(true).build()));
         lenient().when(mailTemplateService.prepareForSend(anyString()))
                 .thenReturn(new MailTemplateService.Prepared(false, null, null, null, Map.of(), null));
         lenient().when(mailTemplateService.render(any(), anyMap(), eq(true))).thenAnswer(invocation -> {
@@ -118,6 +126,41 @@ class BillingDocumentMailServiceTests {
         assertThat(protocol, startsWith("Send mail start at "));
         assertThat(protocol, containsString("anna@example.at OK,"));
         assertThat(protocol, containsString("Send mail finished at "));
+    }
+
+    /** platform#252: without the setting (or without a config row) no cc; the document keeps its issuer mail. */
+    @Test
+    void noCopyToTheEegWhenTheSettingIsOffOrThereIsNoConfig() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(billingConfigRepository.findFirstByTenantIdIgnoreCase("TE100100"))
+                .thenReturn(Optional.of(BillingConfig.builder().ccToEeg(false).build()));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        verify(emailService).sendEmail(eq("no-reply@eegfaktura.at"), eq("anna@example.at"), isNull(), anyString(),
+                anyString(), anyList(), anyMap());
+        assertThat(anna.getIssuerMail(), is("office@eeg.at"));
+
+        when(billingConfigRepository.findFirstByTenantIdIgnoreCase("TE100100")).thenReturn(Optional.empty());
+        run.setMailStatus(null);
+        service.sendAllBillingDocuments(RUN_ID);
+        verify(emailService, times(2)).sendEmail(eq("no-reply@eegfaktura.at"), eq("anna@example.at"), isNull(),
+                anyString(), anyString(), anyList(), anyMap());
+    }
+
+    /** The setting is read once per mail run, at send time (not when the run was created). */
+    @Test
+    void theSettingIsReadOncePerRunAtSendTime() throws Exception {
+        BillingDocument anna = document("anna@example.at", "Anna Muster", "001");
+        BillingDocument bert = document("bert@example.at", "Bert Muster", "002");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna, bert));
+
+        service.sendAllBillingDocuments(RUN_ID);
+
+        verify(billingConfigRepository, times(1)).findFirstByTenantIdIgnoreCase("TE100100");
+        verify(emailService, times(2)).sendEmail(anyString(), anyString(), eq("office@eeg.at"), anyString(),
+                anyString(), anyList(), anyMap());
     }
 
     @Test

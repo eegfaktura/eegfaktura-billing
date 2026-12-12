@@ -130,6 +130,14 @@ public abstract class ConcurrencyAndMailBase extends BillingScenarioBase {
         return insert(world, false);
     }
 
+    /** Switches the copy of the mails to the EEG of the current community (platform#252) on or off. */
+    protected void ccToEeg(boolean on) {
+        UUID id = billingConfigService.getByTenantId(tenant).getId();
+        org.vfeeg.eegfaktura.billing.model.BillingConfigDTO config = billingConfigService.get(id);
+        config.setCcToEeg(on);
+        billingConfigService.update(id, config);
+    }
+
     /** A final run of {@code world}; asserts that it succeeded. */
     protected UUID finalRun(BillingRunFixture world) {
         DoBillingResults results = bill(world, false);

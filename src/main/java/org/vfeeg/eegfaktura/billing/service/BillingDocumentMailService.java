@@ -5,11 +5,13 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
+import org.vfeeg.eegfaktura.billing.domain.BillingConfig;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocument;
 import org.vfeeg.eegfaktura.billing.domain.BillingDocumentFile;
 import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 import org.vfeeg.eegfaktura.billing.domain.FileData;
+import org.vfeeg.eegfaktura.billing.repos.BillingConfigRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentFileRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingDocumentRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
@@ -53,6 +55,7 @@ public class BillingDocumentMailService {
     private final BillingRunRepository billingRunRepository;
     private final BillingDocumentRepository billingDocumentRepository;
     private final MailTemplateService mailTemplateService;
+    private final BillingConfigRepository billingConfigRepository;
 
     public BillingDocumentMailService(final EmailService emailservice,
                                       final BillingDocumentFileRepository billingDocumentFileRepository,
@@ -60,7 +63,8 @@ public class BillingDocumentMailService {
                                       final AppProperties appProperties,
                                       BillingRunRepository billingRunRepository,
                                       BillingDocumentRepository billingDocumentRepository,
-                                      MailTemplateService mailTemplateService) {
+                                      MailTemplateService mailTemplateService,
+                                      BillingConfigRepository billingConfigRepository) {
         this.emailService = emailservice;
         this.billingDocumentFileRepository = billingDocumentFileRepository;
         this.fileDataRepository = fileDataRepository;
@@ -68,6 +72,7 @@ public class BillingDocumentMailService {
         this.billingRunRepository = billingRunRepository;
         this.billingDocumentRepository = billingDocumentRepository;
         this.mailTemplateService = mailTemplateService;
+        this.billingConfigRepository = billingConfigRepository;
     }
 
     /**
@@ -76,7 +81,7 @@ public class BillingDocumentMailService {
      * text could not be rendered for this document and the default was sent instead.
      */
     private boolean createAndSendMail(BillingDocument billingDocument, MailTemplateService.Prepared prepared,
-                                      List<String> rejected) {
+                                      boolean ccToEeg, List<String> rejected) {
 
         try {
             List<BillingDocumentFile> billingDocumentFiles = billingDocumentFileRepository.findByBillingDocumentId(
@@ -111,7 +116,8 @@ public class BillingDocumentMailService {
             }
 
             String to = billingDocument.getRecipientEmail();
-            String cc = billingDocument.getIssuerMail();
+            // the EEG's copy only when it switched it on (platform#252); the address on the document stays (PDF)
+            String cc = ccToEeg ? billingDocument.getIssuerMail() : null;
             String from = appProperties.getNoReplyTo();
 
             // Rejected parts are NOT a failed send — the mail went out to
@@ -179,10 +185,13 @@ public class BillingDocumentMailService {
                 sendProtocolStringBuilder.append(TEMPLATE_FALLBACK_NOTE);
                 templateFallbackNoted = true;
             }
+            // like the mail text: read once per run at send time, a change during the run does not apply
+            boolean ccToEeg = billingConfigRepository.findFirstByTenantIdIgnoreCase(billingRun.getTenantId())
+                    .map(BillingConfig::isCcToEeg).orElse(false);
             for(BillingDocument billingDocument : billingDocuments) {
                 try {
                     List<String> rejected = new ArrayList<>();
-                    if (createAndSendMail(billingDocument, prepared, rejected) && !templateFallbackNoted) {
+                    if (createAndSendMail(billingDocument, prepared, ccToEeg, rejected) && !templateFallbackNoted) {
                         sendProtocolStringBuilder.append(TEMPLATE_FALLBACK_NOTE);
                         templateFallbackNoted = true;
                     }
