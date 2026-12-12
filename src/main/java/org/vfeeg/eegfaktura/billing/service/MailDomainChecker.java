@@ -2,6 +2,7 @@ package org.vfeeg.eegfaktura.billing.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.vfeeg.eegfaktura.billing.domain.MailDomainCheck;
 import org.vfeeg.eegfaktura.billing.util.AppProperties;
 
 import java.util.HashMap;
@@ -17,10 +18,6 @@ import java.util.Map;
 @Slf4j
 public class MailDomainChecker {
 
-    public static final String CHECKED = "CHECKED";
-    public static final String UNAVAILABLE = "UNAVAILABLE";
-    public static final String OFF = "OFF";
-
     private final MailDomainResolver resolver;
     private final AppProperties appProperties;
 
@@ -31,14 +28,14 @@ public class MailDomainChecker {
 
     public Run begin() {
         if (!appProperties.isMailDomainCheck()) {
-            return new Run(OFF, resolver);
+            return new Run(MailDomainCheck.OFF, resolver);
         }
         String ownDomain = domainOf(appProperties.getNoReplyTo());
         if (ownDomain == null || resolver.lookup(ownDomain) != MailDomainResolver.Answer.MX) {
             log.warn("Mail domain check not possible in this run: the own sender domain has no MX answer");
-            return new Run(UNAVAILABLE, resolver);
+            return new Run(MailDomainCheck.UNAVAILABLE, resolver);
         }
-        return new Run(CHECKED, resolver);
+        return new Run(MailDomainCheck.CHECKED, resolver);
     }
 
     static String domainOf(String address) {
@@ -48,24 +45,23 @@ public class MailDomainChecker {
 
     /** One mail run: every domain is asked once. Not shared between threads. */
     public static final class Run {
-        private final String mode;
+        private final MailDomainCheck mode;
         private final MailDomainResolver resolver;
         private final Map<String, Boolean> accepts = new HashMap<>();
 
-        private Run(String mode, MailDomainResolver resolver) {
+        private Run(MailDomainCheck mode, MailDomainResolver resolver) {
             this.mode = mode;
             this.resolver = resolver;
         }
 
-        /** {@link #CHECKED}, {@link #UNAVAILABLE} or {@link #OFF}. */
-        public String mode() {
+        public MailDomainCheck mode() {
             return mode;
         }
 
         /** False only if the check is on and the domain of the (valid) address surely takes no mail. */
         public boolean acceptsMail(String address) {
             String domain = domainOf(address);
-            if (!CHECKED.equals(mode) || domain == null) {
+            if (mode != MailDomainCheck.CHECKED || domain == null) {
                 return true;
             }
             return accepts.computeIfAbsent(domain, d -> resolver.lookup(d) != MailDomainResolver.Answer.NO_MAIL);

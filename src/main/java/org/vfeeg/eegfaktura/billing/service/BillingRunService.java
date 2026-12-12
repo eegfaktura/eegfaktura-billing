@@ -115,7 +115,8 @@ public class BillingRunService {
                             d.getRecipientEmail(), d.getMailOutcome().name(), d.getMailOutcomeDetail()))
                     .toList();
             return new MailReportDTO(run.getId(), run.getClearingPeriodType(), run.getClearingPeriodIdentifier(),
-                    run.getMailStatus(), run.getMailStatusDateTime(), run.getMailDomainCheck(), documents.size(),
+                    run.getMailStatus(), run.getMailStatusDateTime(),
+                    run.getMailDomainCheck() == null ? null : run.getMailDomainCheck().name(), documents.size(),
                     (int) documents.stream().filter(d -> d.getMailOutcome() == MailOutcome.HANDED_OVER).count(),
                     (int) documents.stream().filter(d -> d.getMailOutcome() != null
                             && d.getMailOutcome() != MailOutcome.HANDED_OVER).count(),

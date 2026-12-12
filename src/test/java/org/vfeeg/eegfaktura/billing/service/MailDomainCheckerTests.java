@@ -1,6 +1,7 @@
 package org.vfeeg.eegfaktura.billing.service;
 
 import org.junit.jupiter.api.Test;
+import org.vfeeg.eegfaktura.billing.domain.MailDomainCheck;
 import org.vfeeg.eegfaktura.billing.service.MailDomainResolver.Answer;
 import org.vfeeg.eegfaktura.billing.util.AppProperties;
 
@@ -31,7 +32,7 @@ class MailDomainCheckerTests {
         var run = checker(Map.of("tot.example", Answer.NO_MAIL, "langsam.example", Answer.UNKNOWN,
                 "a-only.example", Answer.ADDRESS_ONLY)).begin();
 
-        assertThat(run.mode(), is("CHECKED"));
+        assertThat(run.mode(), is(MailDomainCheck.CHECKED));
         assertThat(run.acceptsMail("max@tot.example"), is(false));
         assertThat(run.acceptsMail("max@langsam.example"), is(true)); // timeout or server error: the mail goes out
         assertThat(run.acceptsMail("max@a-only.example"), is(true));
@@ -57,7 +58,7 @@ class MailDomainCheckerTests {
         for (Answer answer : List.of(Answer.NO_MAIL, Answer.ADDRESS_ONLY, Answer.UNKNOWN)) {
             var run = checker(Map.of("eegfaktura.at", answer, "tot.example", Answer.NO_MAIL)).begin();
 
-            assertThat(run.mode(), is("UNAVAILABLE"));
+            assertThat(run.mode(), is(MailDomainCheck.UNAVAILABLE));
             assertThat(run.acceptsMail("max@tot.example"), is(true));
         }
     }
@@ -77,7 +78,7 @@ class MailDomainCheckerTests {
 
         var run = checker(Map.of("tot.example", Answer.NO_MAIL)).begin();
 
-        assertThat(run.mode(), is("OFF"));
+        assertThat(run.mode(), is(MailDomainCheck.OFF));
         assertThat(run.acceptsMail("max@tot.example"), is(true));
         assertThat(asked, is(empty()));
     }

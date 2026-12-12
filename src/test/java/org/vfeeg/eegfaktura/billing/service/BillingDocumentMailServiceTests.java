@@ -17,6 +17,7 @@ import org.vfeeg.eegfaktura.billing.domain.BillingDocumentType;
 import org.vfeeg.eegfaktura.billing.domain.BillingRun;
 import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
 import org.vfeeg.eegfaktura.billing.domain.FileData;
+import org.vfeeg.eegfaktura.billing.domain.MailDomainCheck;
 import org.vfeeg.eegfaktura.billing.domain.MailOutcome;
 import org.vfeeg.eegfaktura.billing.logging.EcsJsonFormatter;
 import org.vfeeg.eegfaktura.billing.logging.EcsTextFormatter;
@@ -229,7 +230,7 @@ class BillingDocumentMailServiceTests {
         service.sendAllBillingDocuments(RUN_ID);
 
         outcome(anna, MailOutcome.HANDED_OVER, null);
-        assertThat(run.getMailDomainCheck(), is("CHECKED"));
+        assertThat(run.getMailDomainCheck(), is(MailDomainCheck.CHECKED));
     }
 
     @Test
