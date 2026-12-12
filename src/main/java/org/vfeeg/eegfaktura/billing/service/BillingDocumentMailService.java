@@ -219,12 +219,7 @@ public class BillingDocumentMailService {
 
     /** Short reason of a failed hand-over for the EEG: no SMTP text (it names the recipient), no stack. */
     private static String failureDetail(Exception e) {
-        return isSmtpFailure(e) ? "Übergabe an den Mailserver fehlgeschlagen" : "Mail konnte nicht erstellt werden";
-    }
-
-    /** True if the exception or one of its causes is a mail transport error (it names the recipient). */
-    private static boolean isSmtpFailure(Throwable e) {
-        return smtpFailure(e) != null;
+        return smtpFailure(e) != null ? "Übergabe an den Mailserver fehlgeschlagen" : "Mail konnte nicht erstellt werden";
     }
 
     /** The first mail transport error of the cause chain (starting with the exception itself), else null. */
