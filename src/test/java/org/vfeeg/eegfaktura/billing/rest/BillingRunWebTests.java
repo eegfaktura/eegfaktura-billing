@@ -76,6 +76,7 @@ class BillingRunWebTests extends EndpointMatrix {
                     .thenReturn(List.of(new ParticipantAmount()));
             when(billingRunService.findSettlementState(tenant)).thenReturn(settlementState());
             when(billingRunService.findMailReports(tenant)).thenReturn(List.of(mailReport()));
+            when(billingRunService.findMailReport(ID)).thenReturn(mailReport());
             when(billingDocumentService.findByBillingRunId(ID)).thenReturn(List.of(document(tenant)));
             when(billingDocumentXlsxService.createXlsx(ID)).thenReturn(new byte[]{1, 2, 3});
             when(billingDocumentArchiveService.createArchive(ID)).thenReturn(new byte[]{4, 5});
@@ -186,6 +187,37 @@ class BillingRunWebTests extends EndpointMatrix {
                         + "\"outcome\":\"NO_MAIL_DOMAIN\",\"detail\":\"Domain nimmt keine Mails an\"}]}]",
                         JsonCompareMode.STRICT));
         verify(billingRunService).findMailReports(OWN);
+    }
+
+    /** platform#309: the same object as an entry of the list; 404 when the run has no report. */
+    @Test
+    void mailReportOfARunIsWrittenForTheOwnTenant() throws Exception {
+        stubRecordsOf(OWN);
+        mvc.perform(row(HttpMethod.GET, "/{id}/mailReport").request(OWN, OWN, TestTokens.admin()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"billingRunId\":\"" + ID + "\",\"clearingPeriodType\":\"QUARTERLY\","
+                        + "\"clearingPeriodIdentifier\":\"Abr_YQ-2024-1\",\"mailStatus\":\"SENT\","
+                        + "\"domainCheck\":\"CHECKED\",\"documents\":12,\"handedOver\":11,\"notSent\":1,"
+                        + "\"problems\":[{\"participantNumber\":\"0042\",\"name\":\"Anna Muster\","
+                        + "\"email\":\"anna@tippfehler.example\",\"outcome\":\"NO_MAIL_DOMAIN\","
+                        + "\"detail\":\"Domain nimmt keine Mails an\"}]}", JsonCompareMode.LENIENT));
+        verify(billingRunService).findMailReport(ID);
+    }
+
+    @Test
+    void mailReportOfARunWithoutReportIsNotFound() throws Exception {
+        stubRecordsOf(OWN);
+        when(billingRunService.findMailReport(ID)).thenThrow(new NotFoundException());
+        mvc.perform(row(HttpMethod.GET, "/{id}/mailReport").request(OWN, OWN, TestTokens.admin()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void mailReportOfAnotherTenantsRunIsRefused() throws Exception {
+        stubRecordsOf(TestTokens.FOREIGN);
+        mvc.perform(row(HttpMethod.GET, "/{id}/mailReport").request(OWN, OWN, TestTokens.admin()))
+                .andExpect(jsonPath("$.exception").value("AccessDeniedException"));
+        verify(billingRunService, never()).findMailReport(any());
     }
 
     @Test

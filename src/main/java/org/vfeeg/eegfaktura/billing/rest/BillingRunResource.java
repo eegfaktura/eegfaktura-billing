@@ -79,6 +79,13 @@ public class BillingRunResource {
         return ResponseEntity.ok(ownedRun(id));
     }
 
+    /** Send report of one run (platform#309): the entry of {@code mailReports}; 404 when the run has none or does not exist. */
+    @GetMapping("/{id}/mailReport")
+    public ResponseEntity<MailReportDTO> getMailReport(@PathVariable(name = "id") final UUID id) {
+        ownedRun(id);
+        return ResponseEntity.ok(billingRunService.findMailReport(id));
+    }
+
     @GetMapping("/{id}/participantAmounts")
     public ResponseEntity<List<ParticipantAmount>> getParticipantAmountsByBillingRunId(
             @PathVariable(name = "id") final UUID id) {

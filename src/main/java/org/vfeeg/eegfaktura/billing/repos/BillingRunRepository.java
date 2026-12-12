@@ -39,6 +39,11 @@ public interface BillingRunRepository extends JpaRepository<BillingRun, UUID> {
             + " order by b.mailStatusDateTime desc nulls first, b.dateCreated desc")
     List<BillingRun> findMailReportRuns(@Param("tenantId") String tenantId, Pageable pageable);
 
+    /** The run of the id if at least one of its documents has a mail outcome: the send report of one run (platform#309). */
+    @Query("select b from BillingRun b where b.id = :id"
+            + " and exists (select d.id from BillingDocument d where d.billingRun = b and d.mailOutcome is not null)")
+    Optional<BillingRun> findMailReportRun(@Param("id") UUID id);
+
     List<BillingRun> findByTenantIdAndClearingPeriodTypeAndClearingPeriodIdentifier(String tenantId,
                                                                                     String clearingPeriodType,
                                                                                     String clearingPeriodIdentifier);

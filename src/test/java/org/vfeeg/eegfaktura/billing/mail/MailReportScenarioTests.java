@@ -12,6 +12,7 @@ import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
 import org.vfeeg.eegfaktura.billing.service.MailDomainResolver.Answer;
 import org.vfeeg.eegfaktura.billing.support.ConcurrencyAndMailBase;
 import org.vfeeg.eegfaktura.billing.util.AppProperties;
+import org.vfeeg.eegfaktura.billing.util.NotFoundException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,6 +25,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 /**
@@ -145,6 +147,20 @@ class MailReportScenarioTests extends ConcurrencyAndMailBase {
 
         assertThat(billingRunService.findMailReports(tenant.toLowerCase()), hasSize(1));
         assertThat(billingRunService.findMailReports("OTHER-" + tenant), is(empty()));
+    }
+
+    /** platform#309: the report of one run is the entry of the list; a run without outcomes has none. */
+    @Test
+    void theReportOfOneRunIsTheEntryOfTheList() throws Exception {
+        when(domainResolver.lookup("tippfehler.example")).thenReturn(Answer.NO_MAIL);
+        UUID runId = finalRun(members(OK, DEAD));
+        assertThrows(NotFoundException.class, () -> billingRunService.findMailReport(runId));
+
+        mailService.sendAllBillingDocuments(runId);
+
+        assertThat(billingRunService.findMailReport(runId), is(billingRunService.findMailReports(tenant).get(0)));
+        assertThat(billingRunService.findMailReport(runId).notSent(), is(1));
+        assertThrows(NotFoundException.class, () -> billingRunService.findMailReport(UUID.randomUUID()));
     }
 
     @Test

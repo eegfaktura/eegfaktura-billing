@@ -48,7 +48,7 @@ class CallerResponseContractTests {
     @ParameterizedTest
     @ValueSource(strings = {"DoBillingResults", "BillingRunDTO", "ParticipantAmount", "BillingDocumentDTO",
             "BillingDocumentFileDTO", "BillingConfigDTO", "ErrorResponse", "JoiningFeeState",
-            "SettlementState"})
+            "SettlementState", "MailReportDTO"})
     void fieldsMatchTheSnapshotAndCoverWhatTheCallersRead(String dto) throws Exception {
         JsonNode snapshot = ContractFixtures.read("responses/" + dto + ".json");
         Set<String> written = fieldPaths(tree(filled(Class.forName(MODEL + dto))));
@@ -113,6 +113,16 @@ class CallerResponseContractTests {
 
     /** An instance with every field set to a non-null value; lists hold one filled element. */
     static Object filled(Class<?> type) throws Exception {
+        if (type.isRecord()) {
+            java.lang.reflect.RecordComponent[] components = type.getRecordComponents();
+            Class<?>[] types = new Class<?>[components.length];
+            Object[] values = new Object[components.length];
+            for (int i = 0; i < components.length; i++) {
+                types[i] = components[i].getType();
+                values[i] = value(components[i].getGenericType());
+            }
+            return type.getDeclaredConstructor(types).newInstance(values);
+        }
         Object instance = type.getDeclaredConstructor().newInstance();
         for (Field field : type.getDeclaredFields()) {
             if (Modifier.isStatic(field.getModifiers())) {

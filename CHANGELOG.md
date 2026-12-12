@@ -8,6 +8,12 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Added
+- **Send report of one run** (platform#309): `GET /api/billingRuns/{id}/mailReport` returns the same report object as
+  an entry of `mailReports` for that run (tenant checked through the run, like the other per-run endpoints); 404 when
+  the run does not exist or no document of the run has an outcome (e.g. mailed before 1.17.0). The list endpoint is unchanged. Caller: the
+  send-report button on the billing run page in eegfaktura-web.
+
 ## [1.17.0] – 2026-12-12
 
 ### Added
