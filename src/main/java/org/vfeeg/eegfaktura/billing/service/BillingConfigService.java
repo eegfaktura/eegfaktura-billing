@@ -148,6 +148,8 @@ public class BillingConfigService {
         billingConfigDTO.setHeaderImageFileDataId(billingConfig.getHeaderImageFileDataId());
         billingConfigDTO.setFooterImageFileDataId(billingConfig.getFooterImageFileDataId());
         billingConfigDTO.setCreateCreditNotesForAllProducers(billingConfig.isCreateCreditNotesForAllProducers());
+        billingConfigDTO.setCcToEeg(billingConfig.isCcToEeg());
+        billingConfigDTO.setPrintIssuerPhone(billingConfig.isPrintIssuerPhone());
         billingConfigDTO.setBeforeItemsTextInvoice(billingConfig.getBeforeItemsTextInvoice());
         billingConfigDTO.setBeforeItemsTextCreditNote(billingConfig.getBeforeItemsTextCreditNote());
         billingConfigDTO.setBeforeItemsTextInfo(billingConfig.getBeforeItemsTextInfo());
@@ -173,6 +175,13 @@ public class BillingConfigService {
         // Konfiguration per PUT auf den eigenen Mandanten umhaengen) sowie die FileData-IDs
         // fuer Logo, Fusszeile und Vorlage (sonst waere jede bekannte Datei-ID lesbar).
         billingConfig.setCreateCreditNotesForAllProducers(billingConfigDTO.isCreateCreditNotesForAllProducers());
+        // null = not sent (older web): keep the stored value, on create the entity defaults (false / true) apply
+        if (billingConfigDTO.getCcToEeg() != null) {
+            billingConfig.setCcToEeg(billingConfigDTO.getCcToEeg());
+        }
+        if (billingConfigDTO.getPrintIssuerPhone() != null) {
+            billingConfig.setPrintIssuerPhone(billingConfigDTO.getPrintIssuerPhone());
+        }
 
         billingConfig.setBeforeItemsTextInvoice(billingConfigDTO.getBeforeItemsTextInvoice());
         billingConfig.setBeforeItemsTextCreditNote(billingConfigDTO.getBeforeItemsTextCreditNote());
