@@ -64,7 +64,7 @@ class MailReportScenarioTests extends ConcurrencyAndMailBase {
         assertThat(report.problems().stream().map(MailReportDTO.Problem::outcome).sorted().toList(),
                 contains("HANDED_OVER", "INVALID_ADDRESS", "NO_MAIL_DOMAIN"));
         MailReportDTO.Problem dropped = problem(report, "HANDED_OVER");
-        assertThat(dropped.detail(), is("nicht zugestellt an: " + DEAD + " (Domain nimmt keine Mails an)"));
+        assertThat(dropped.detail(), is("nicht versendet an: " + DEAD + " (Domain nimmt keine Mails an)"));
         assertThat(dropped.email(), is(OK + "; " + DEAD));
         assertThat(problem(report, "NO_MAIL_DOMAIN").email(), is(DEAD));
         assertThat(problem(report, "INVALID_ADDRESS").detail(), is("Keine gültige Empfängeradresse"));

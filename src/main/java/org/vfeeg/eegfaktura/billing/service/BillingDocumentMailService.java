@@ -130,7 +130,7 @@ public class BillingDocumentMailService {
             List<String> parts = new ArrayList<>();
             invalid.forEach(part -> parts.add(part + " (ungültig)"));
             noMailDomain.forEach(part -> parts.add(part + " (" + NO_MAIL_DOMAIN_TEXT + ")"));
-            return "nicht zugestellt an: " + String.join(", ", parts);
+            return "nicht versendet an: " + String.join(", ", parts);
         }
     }
 

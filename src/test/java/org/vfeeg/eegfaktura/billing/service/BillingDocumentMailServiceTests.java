@@ -241,7 +241,7 @@ class BillingDocumentMailServiceTests {
 
         service.sendAllBillingDocuments(RUN_ID);
 
-        outcome(anna, MailOutcome.HANDED_OVER, "nicht zugestellt an: kaputt (ungültig)");
+        outcome(anna, MailOutcome.HANDED_OVER, "nicht versendet an: kaputt (ungültig)");
     }
 
     /** One of two addresses has a dead domain: the mail goes to the other one, the detail names the dropped one. */
@@ -255,7 +255,7 @@ class BillingDocumentMailServiceTests {
 
         verify(emailService).sendEmail(anyString(), eq("anna@example.at"), anyString(), anyString(), anyString(),
                 anyList(), anyMap());
-        outcome(anna, MailOutcome.HANDED_OVER, "nicht zugestellt an: anna@tippfehler.example (Domain nimmt keine "
+        outcome(anna, MailOutcome.HANDED_OVER, "nicht versendet an: anna@tippfehler.example (Domain nimmt keine "
                 + "Mails an)");
         assertThat(protocol, containsString("OK (nicht zugestellt, Domain nimmt keine Mails an: "
                 + "anna@tippfehler.example),"));
@@ -288,7 +288,7 @@ class BillingDocumentMailServiceTests {
 
         String protocol = service.sendAllBillingDocuments(RUN_ID);
 
-        outcome(anna, MailOutcome.HANDED_OVER, "nicht zugestellt an: kaputt (ungültig)");
+        outcome(anna, MailOutcome.HANDED_OVER, "nicht versendet an: kaputt (ungültig)");
         assertThat(protocol, containsString("(nicht zugestellt an ungültige Adresse: kaputt;kaputt-cc)"));
     }
 
