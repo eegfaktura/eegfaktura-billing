@@ -60,8 +60,9 @@ this changelog highlights the changes relevant for overview and operations.
   - the report is read with a grouped count per run and outcome plus a query for the problem rows only, no longer by
     loading every document of the last 20 runs;
   - **DNS time budget per mail run** (`BILLING_MAIL_DOMAIN_CHECK_BUDGET_SECONDS`, default 30): once the summed lookup
-    time of a run exceeds it, the remaining domains are not asked (they count as accepting mail), answers already
-    received stay valid, and the run is stored as `UNAVAILABLE` ("Domain-Prüfung nicht möglich" in the web);
+    time of a run has reached it, the remaining domains are not asked (they count as accepting mail), answers already
+    received stay valid, and the run is stored as `UNAVAILABLE` ("Domain-Prüfung nicht möglich" in the web). 0 = no
+    lookups; a run can exceed the budget by at most one lookup;
   - the mail run no longer steers its flow with an exception for "not sent" (outcomes, protocol text and stored values
     unchanged);
   - a send failure with the SMTP error nested in another exception logs that SMTP error (type and message, address

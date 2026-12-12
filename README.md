@@ -105,9 +105,10 @@ The container is accepting the following environment variables as configuration:
   queries, and for test environments whose members use `example.com`/`.org`, `.local`, `.test` or `.invalid`
   (Null-MX/NXDOMAIN: those mails would not be handed to e.g. Mailpit)
 * `BILLING_MAIL_DOMAIN_CHECK_BUDGET_SECONDS` (default = 30) time budget for the DNS questions of one mail run (a domain
-  whose name server does not answer costs about 6 s). Once the summed lookup time exceeds it, the remaining domains are
-  not asked and count as accepting mail, answers already received stay valid, and the run is stored as `UNAVAILABLE`
-  ("Domain-Prüfung nicht möglich" in the send report)
+  whose name server does not answer costs about 6 s). Once the summed lookup time has reached it, the remaining domains
+  are not asked and count as accepting mail, answers already received stay valid, and the run is stored as `UNAVAILABLE`
+  ("Domain-Prüfung nicht möglich" in the send report). `0` = no lookups; a run can exceed the budget by at most one
+  lookup
 * `JWT_PUBLICKEYFILE` full path to the JWT public key file, used to decrypt JWT tokens from header (default = /billing/zertifikat-pub.pem)
 * `LOG_FORMAT` `json` (default: one JSON object per line on stdout, flat ECS field names) or `text`
   (`EcsTextFormatter`: the same fields, masked the same way, as one plain line `@timestamp LEVEL logger: message key=value …`

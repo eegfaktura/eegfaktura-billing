@@ -118,6 +118,21 @@ class MailDomainCheckerTests {
     }
 
     @Test
+    void budgetZeroAsksNoDomain() {
+        properties.setMailDomainCheckBudgetSeconds(0);
+        var checker = new MailDomainChecker(domain -> {
+            asked.add(domain);
+            return Answer.MX;
+        }, properties, () -> 0L);
+        var run = checker.begin();
+        asked.clear();
+
+        assertThat(run.acceptsMail("a@tot.example"), is(true));
+        assertThat(asked, is(List.of()));
+        assertThat(run.mode(), is(MailDomainCheck.UNAVAILABLE));
+    }
+
+    @Test
     void aRunWithinItsBudgetStaysChecked() {
         AtomicLong nanos = new AtomicLong();
         var checker = new MailDomainChecker(domain -> {

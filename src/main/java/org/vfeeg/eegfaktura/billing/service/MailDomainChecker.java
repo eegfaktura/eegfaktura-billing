@@ -93,7 +93,7 @@ public class MailDomainChecker {
             if (mode != MailDomainCheck.CHECKED) {
                 return true;
             }
-            if (spentNanos > budgetNanos) {
+            if (spentNanos >= budgetNanos) {
                 log.warn("Mail domain check stopped in this run: the DNS time budget is used up");
                 mode = MailDomainCheck.UNAVAILABLE;
                 return true;
