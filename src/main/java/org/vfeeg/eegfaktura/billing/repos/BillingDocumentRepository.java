@@ -24,6 +24,34 @@ public interface BillingDocumentRepository extends JpaRepository<BillingDocument
     List<BillingDocument> findByBillingRunId(UUID billingRundId);
     List<BillingDocument> findByBillingRunIdIn(Collection<UUID> billingRunIds);
 
+    /** Send report: documents per run and mail outcome (outcome null = never mailed), without loading the documents. */
+    @Query("select d.billingRun.id as billingRunId, d.mailOutcome as mailOutcome, count(d) as documents"
+            + " from BillingDocument d where d.billingRun.id in :runIds group by d.billingRun.id, d.mailOutcome")
+    List<MailOutcomeCount> countMailOutcomes(@Param("runIds") Collection<UUID> runIds);
+
+    /** Send report: only the documents that need a look (not handed over, or handed over with a remark). */
+    @Query("select d.billingRun.id as billingRunId, d.recipientParticipantNumber as participantNumber,"
+            + " d.recipientName as name, d.recipientEmail as email, d.mailOutcome as mailOutcome,"
+            + " d.mailOutcomeDetail as detail from BillingDocument d where d.billingRun.id in :runIds"
+            + " and d.mailOutcome is not null and (d.mailOutcome <> org.vfeeg.eegfaktura.billing.domain.MailOutcome.HANDED_OVER"
+            + " or (d.mailOutcomeDetail is not null and trim(d.mailOutcomeDetail) <> ''))")
+    List<MailProblemRow> findMailProblems(@Param("runIds") Collection<UUID> runIds);
+
+    interface MailOutcomeCount {
+        UUID getBillingRunId();
+        MailOutcome getMailOutcome();
+        long getDocuments();
+    }
+
+    interface MailProblemRow {
+        UUID getBillingRunId();
+        String getParticipantNumber();
+        String getName();
+        String getEmail();
+        MailOutcome getMailOutcome();
+        String getDetail();
+    }
+
     /** Sets the outcome of the mail hand-over of one document without touching its other columns. */
     @Modifying
     @Transactional
