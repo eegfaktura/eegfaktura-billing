@@ -283,6 +283,22 @@ class BillingDocumentMailServiceTests {
     }
 
     /** sendEmail reports rejected parts of to and cc together: the one of the cc is not the member's detail. */
+    /** The same invalid part in the member's and in the EEG's address: once in the detail, once in the protocol. */
+    @Test
+    void theSameInvalidPartInMemberAndEegAddressIsNamedOnce() throws Exception {
+        BillingDocument anna = document("anna@example.at;kaputt", "Anna Muster", "001");
+        anna.setIssuerMail("office@eeg.at;kaputt");
+        when(billingDocumentRepository.findByBillingRunId(RUN_ID)).thenReturn(List.of(anna));
+        when(emailService.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString(), anyList(), anyMap()))
+                .thenReturn(List.of("kaputt", "kaputt"));
+
+        String protocol = service.sendAllBillingDocuments(RUN_ID);
+
+        outcome(anna, MailOutcome.HANDED_OVER, "nicht versendet an: kaputt (ungültig)");
+        assertThat(protocol, containsString("(nicht zugestellt an ungültige Adresse: kaputt)"));
+        assertThat(protocol, not(containsString("kaputt;kaputt")));
+    }
+
     @Test
     void anInvalidPartOfTheEegCopyIsNotInTheMembersOutcome() throws Exception {
         BillingDocument anna = document("anna@example.at;kaputt", "Anna Muster", "001");

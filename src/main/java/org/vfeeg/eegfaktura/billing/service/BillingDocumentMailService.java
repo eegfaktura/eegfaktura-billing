@@ -107,10 +107,11 @@ public class BillingDocumentMailService {
             return concat(noMailDomain, ccNoMailDomain);
         }
 
+        /** Both lists in order, every part once (the same part may be in the member's and in the EEG's address). */
         private static List<String> concat(List<String> first, List<String> second) {
             List<String> all = new ArrayList<>(first);
             all.addAll(second);
-            return all;
+            return all.stream().distinct().toList();
         }
 
         String detail() {
@@ -118,8 +119,8 @@ public class BillingDocumentMailService {
                 return null;
             }
             List<String> parts = new ArrayList<>();
-            invalid.forEach(part -> parts.add(part + " (ungültig)"));
-            noMailDomain.forEach(part -> parts.add(part + " (" + NO_MAIL_DOMAIN_TEXT + ")"));
+            invalid.stream().distinct().forEach(part -> parts.add(part + " (ungültig)"));
+            noMailDomain.stream().distinct().forEach(part -> parts.add(part + " (" + NO_MAIL_DOMAIN_TEXT + ")"));
             return "nicht versendet an: " + String.join(", ", parts);
         }
     }
