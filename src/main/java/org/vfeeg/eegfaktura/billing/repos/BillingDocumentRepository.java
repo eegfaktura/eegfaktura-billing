@@ -22,7 +22,6 @@ public interface BillingDocumentRepository extends JpaRepository<BillingDocument
                                                                                      LocalDate startDate,
                                                                                      LocalDate endDate);
     List<BillingDocument> findByBillingRunId(UUID billingRundId);
-    List<BillingDocument> findByBillingRunIdIn(Collection<UUID> billingRunIds);
 
     /** Send report: documents per run and mail outcome (outcome null = never mailed), without loading the documents. */
     @Query("select d.billingRun.id as billingRunId, d.mailOutcome as mailOutcome, count(d) as documents"
