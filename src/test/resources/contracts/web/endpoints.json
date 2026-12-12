@@ -30,6 +30,7 @@
     {"method": "DELETE", "path": "/api/billingConfigs/00000000-0000-0000-0000-00000000a001/footerImage", "source": "eeg.service.ts:363 deleteImageBillingConfig('footer')"},
     {"method": "GET", "path": "/api/billingConfigs/00000000-0000-0000-0000-00000000a001/logoImage", "source": "eeg.service.ts:376 getImageBillingConfig, called with 'logo' only (EegBillingConfigCard.component.tsx:108)"},
     {"method": "GET", "path": "/api/billingRuns/tenant/RC100001/settlementState", "source": "eeg.service.ts:312 fetchSettlementState (tenant upper-cased; eegfaktura-web#262, branch feat/settlement-interval-change, commit 634f3d6, 2026-11-05)"},
-    {"method": "GET", "path": "/api/billingRuns/tenant/RC100001/mailReports", "source": "eeg.service.ts:319 fetchMailReports (tenant upper-cased; platform#252 stage 1, eegfaktura-web 1.38.0 / 57dcaeb, 2026-12-12)"}
+    {"method": "GET", "path": "/api/billingRuns/tenant/RC100001/mailReports", "source": "eeg.service.ts:319 fetchMailReports (tenant upper-cased; platform#252 stage 1, eegfaktura-web 1.38.0 / 57dcaeb, 2026-12-12)"},
+    {"method": "GET", "path": "/api/billingRuns/00000000-0000-0000-0000-00000000a001/mailReport", "source": "eeg.service.ts:334 fetchMailReport (404 = run without report; platform#309, eegfaktura-web#346, commit c301d73, 2026-12-12)"}
   ]
 }

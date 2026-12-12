@@ -38,6 +38,8 @@ repository, file (with lines), commit and date in `source`.
 - **Send report list (2026-12-12)**: the `mailReports` call in `web/endpoints.json` (platform#252 stage 1) comes from
   eegfaktura-web 1.38.0, merge `57dcaeb`, `src/service/eeg.service.ts:319` `fetchMailReports`; `responses/MailReportDTO.json` (both mailReport endpoints) with
   `readBy` from the same code (`MailReport` in `src/models/eeg.model.ts`).
+- **Send report of one run (2026-12-12)**: the `{id}/mailReport` call in `web/endpoints.json` (platform#309) comes from
+  eegfaktura-web#346, commit `c301d73`, `src/service/eeg.service.ts:334` `fetchMailReport`.
 - **Mail template fallback (2026-11-28)**: the field `mailTemplateFallback` of `responses/BillingRunDTO.json` and its
   `readBy` come from eegfaktura-web#311 (platform#280), merged as `98cfe35`.
 
