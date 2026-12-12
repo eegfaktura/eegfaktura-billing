@@ -284,7 +284,6 @@ class BillingDocumentMailServiceTests {
                 + "office@eeg.at),"));
     }
 
-    /** sendEmail reports rejected parts of to and cc together: the one of the cc is not the member's detail. */
     /** The same invalid part in the member's and in the EEG's address: once in the detail, once in the protocol. */
     @Test
     void theSameInvalidPartInMemberAndEegAddressIsNamedOnce() throws Exception {
@@ -301,6 +300,7 @@ class BillingDocumentMailServiceTests {
         assertThat(protocol, not(containsString("kaputt;kaputt")));
     }
 
+    /** sendEmail reports rejected parts of to and cc together: the one of the cc is not the member's detail. */
     @Test
     void anInvalidPartOfTheEegCopyIsNotInTheMembersOutcome() throws Exception {
         BillingDocument anna = document("anna@example.at;kaputt", "Anna Muster", "001");
