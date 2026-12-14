@@ -15,6 +15,8 @@ style of `CHANGELOG.md`:
 - **…**
 ```
 
+No `#` or `##` headings and no code fences in a snippet: the release script stops on them.
+
 The release folds every file here, plus any entry written directly under `## [Unreleased]`, into the version block
 `## [X.Y.Z] – <date>` of `CHANGELOG.md` and deletes the files (this README stays). Commits that change only
 `CHANGELOG.md` and `changelog.d/` (release pull requests) run no checks and build no image.
