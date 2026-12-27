@@ -162,7 +162,7 @@ class BillingRunWebTests extends EndpointMatrix {
 
     /**
      * A path tenant that is not the request's tenant is refused through {@code AccessDeniedException} before the
-     * service runs; the status (500 instead of 403) is known-errors #20, pinned as disabled rows of the matrix.
+     * service runs.
      */
     @Test
     void settlementStateOfAnotherTenantIsRefused() throws Exception {
