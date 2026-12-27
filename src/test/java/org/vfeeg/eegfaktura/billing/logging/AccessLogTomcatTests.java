@@ -134,8 +134,7 @@ class AccessLogTomcatTests {
 
     /**
      * eegfaktura-dev#54 #10: a resource of another community is the caller's error, not the service's: one WARN with
-     * {@code event.action}, no ERROR, no second record from the exception handler or the container. The status stays
-     * as it is (500, known-errors #20; the 403 is billing#101).
+     * {@code event.action}, no ERROR, no second record from the exception handler or the container.
      */
     @Test
     void aFailedTenantComparisonIsOneWarning() throws Exception {
@@ -151,7 +150,7 @@ class AccessLogTomcatTests {
             root.detachAppender(all);
         }
 
-        assertEquals(500, response.statusCode());
+        assertEquals(403, response.statusCode());
         assertTrue(response.body().contains("\"exception\":\"AccessDeniedException\""), response.body());
         List<ILoggingEvent> warnings = all.list.stream().filter(e -> e.getLevel().isGreaterOrEqual(Level.WARN)).toList();
         assertEquals(1, warnings.size(), "one record: " + warnings);

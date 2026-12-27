@@ -5,12 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.vfeeg.eegfaktura.billing.logging.LogText;
 import org.vfeeg.eegfaktura.billing.service.BillingRunActionLock;
@@ -67,16 +69,20 @@ public class RestExceptionHandler {
         return new ResponseEntity<>(errorResponse, exception.getStatusCode());
     }
 
-    /**
-     * A refused tenant ({@code TenantContext.validateTenant}): the caller's error, logged once as WARN where it is
-     * refused (eegfaktura-dev#54 #10), so no ERROR here. The answer stays the one of the catch-all handler: 500 with
-     * the type and no message (known-errors #20; the 403 is billing#101).
-     */
+    /** A refused tenant: 403, no detail. Not logged here, {@code TenantContext.validateTenant} wrote the one WARN. */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(final AccessDeniedException exception) {
-        // TenantContext.validateTenant already wrote the WARN (event.action=tenant.refused); type only, no message
-        log.atDebug().addKeyValue("error.type", exception.getClass().getName()).log("Refused tenant answered with 500");
-        return internalServerError(exception);
+        final ResponseEntity<ErrorResponse> response = typeOnly(HttpStatus.FORBIDDEN, exception);
+        response.getBody().setMessage("Access denied");
+        return response;
+    }
+
+    /** Unreadable JSON or a malformed path/query value (e.g. an id that is no UUID): the caller's error. */
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ErrorResponse> handleBadRequest(final Exception exception) {
+        // type only: the message may quote input values
+        log.atInfo().addKeyValue("error.type", exception.getClass().getName()).log("Unreadable request answered with 400");
+        return typeOnly(HttpStatus.BAD_REQUEST, exception);
     }
 
     @ExceptionHandler(Throwable.class)
@@ -92,15 +98,15 @@ public class RestExceptionHandler {
         } else {
             log.error("Unhandled exception", exception);
         }
-        return internalServerError(exception);
+        return typeOnly(HttpStatus.INTERNAL_SERVER_ERROR, exception);
     }
 
-    /** 500 with the type of the exception and no message (no detail leaks). */
-    private static ResponseEntity<ErrorResponse> internalServerError(final Throwable exception) {
+    /** The status with the type of the exception and no message (no detail leaks). */
+    private static ResponseEntity<ErrorResponse> typeOnly(final HttpStatus status, final Throwable exception) {
         final ErrorResponse errorResponse = new ErrorResponse();
-        errorResponse.setHttpStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+        errorResponse.setHttpStatus(status.value());
         errorResponse.setException(exception.getClass().getSimpleName());
-        return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+        return new ResponseEntity<>(errorResponse, status);
     }
 
 }

@@ -1,6 +1,5 @@
 package org.vfeeg.eegfaktura.billing.rest;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -78,9 +77,7 @@ class BillingConfigCrudWebTests extends BillingConfigWebSlice {
         verify(billingConfigService, never()).update(any(), any());
     }
 
-    /** The refusal ends as an AccessDeniedException (500) instead of 403 (known-errors #20). */
     @Test
-    @Disabled("known-errors #20")
     void updateOfAForeignStoredConfigIsAnswered403() throws Exception {
         when(billingConfigService.get(ID)).thenReturn(config(FOREIGN));
         mvc.perform(endpoint(PUT, CONFIGS + "/{id}").request(OWN, OWN, TestTokens.admin()))

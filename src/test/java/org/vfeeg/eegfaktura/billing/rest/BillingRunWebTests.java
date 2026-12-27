@@ -162,13 +162,14 @@ class BillingRunWebTests extends EndpointMatrix {
 
     /**
      * A path tenant that is not the request's tenant is refused through {@code AccessDeniedException} before the
-     * service runs; the status (500 instead of 403) is known-errors #20, pinned as disabled rows of the matrix.
+     * service runs.
      */
     @Test
     void settlementStateOfAnotherTenantIsRefused() throws Exception {
         stubRecordsOf(TestTokens.FOREIGN);
         mvc.perform(row(HttpMethod.GET, "/tenant/{tenantId}/settlementState")
                         .request(TestTokens.FOREIGN, OWN, TestTokens.admin()))
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.exception").value("AccessDeniedException"));
         verify(billingRunService, never()).findSettlementState(anyString());
     }
@@ -216,6 +217,7 @@ class BillingRunWebTests extends EndpointMatrix {
     void mailReportOfAnotherTenantsRunIsRefused() throws Exception {
         stubRecordsOf(TestTokens.FOREIGN);
         mvc.perform(row(HttpMethod.GET, "/{id}/mailReport").request(OWN, OWN, TestTokens.admin()))
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.exception").value("AccessDeniedException"));
         verify(billingRunService, never()).findMailReport(any());
     }
@@ -225,6 +227,7 @@ class BillingRunWebTests extends EndpointMatrix {
         stubRecordsOf(TestTokens.FOREIGN);
         mvc.perform(row(HttpMethod.GET, "/tenant/{tenantId}/mailReports")
                         .request(TestTokens.FOREIGN, OWN, TestTokens.admin()))
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.exception").value("AccessDeniedException"));
         verify(billingRunService, never()).findMailReports(anyString());
     }
