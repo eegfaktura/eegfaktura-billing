@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.Arrays;
 import java.util.List;
@@ -91,27 +90,12 @@ public abstract class EndpointMatrix extends WebSliceTest {
         mvc.perform(e.request(OWN, OWN, TestTokens.admin())).andExpect(status().is(e.ownStatus()));
     }
 
-    /** What holds today: the per-record comparison refuses, only the lookup ran, nothing else. */
-    @ParameterizedTest
-    @MethodSource("all")
-    void foreignTenantIsRefusedBeforeAnyAction(Endpoint e) throws Exception {
-        stubRecordsOf(FOREIGN);
-        assertRefused(mvc.perform(e.request(FOREIGN, OWN, TestTokens.admin())).andReturn());
-        assertOnlyLookupsCalled();
-    }
-
+    /** The per-record comparison refuses: only the lookup ran, nothing else. */
     @ParameterizedTest
     @MethodSource("all")
     void foreignTenantIsForbidden(Endpoint e) throws Exception {
         stubRecordsOf(FOREIGN);
         mvc.perform(e.request(FOREIGN, OWN, TestTokens.admin())).andExpect(status().isForbidden());
-    }
-
-    @ParameterizedTest
-    @MethodSource("all")
-    void missingTenantHeaderIsRefusedBeforeAnyAction(Endpoint e) throws Exception {
-        stubRecordsOf(OWN);
-        assertRefused(mvc.perform(e.request(OWN, null, TestTokens.admin())).andReturn());
         assertOnlyLookupsCalled();
     }
 
@@ -120,15 +104,17 @@ public abstract class EndpointMatrix extends WebSliceTest {
     void missingTenantHeaderIsForbidden(Endpoint e) throws Exception {
         stubRecordsOf(OWN);
         mvc.perform(e.request(OWN, null, TestTokens.admin())).andExpect(status().isForbidden());
+        assertOnlyLookupsCalled();
     }
 
     /**
      * Header, path, body and stored record all name a community the token does not carry. The filter
-     * refuses with an exception: MockMvc has no error dispatch, the container turns it into 403.
+     * refuses with an exception: MockMvc has no error dispatch, the container turns it into 403
+     * ({@code AccessLogTomcatTests}).
      */
     @ParameterizedTest
     @MethodSource("all")
-    void headerTenantNotInTokenClaimIsForbidden(Endpoint e) {
+    void headerTenantNotInTokenClaimIsRefusedByTheFilter(Endpoint e) {
         stubRecordsOf(FOREIGN);
         assertThrows(AccessDeniedException.class,
                 () -> mvc.perform(e.request(FOREIGN, FOREIGN, TestTokens.admin())));
@@ -156,11 +142,6 @@ public abstract class EndpointMatrix extends WebSliceTest {
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("tenantId"))
                 .andExpect(jsonPath("$.fieldErrors[0].errorCode").value("NotNull"));
         assertNoServiceCalled();
-    }
-
-    private static void assertRefused(MvcResult result) {
-        int status = result.getResponse().getStatus();
-        assertThat("refused, status " + status, status < 200 || status >= 300, is(true));
     }
 
     protected void assertNoServiceCalled() {

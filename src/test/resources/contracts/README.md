@@ -54,7 +54,7 @@ repository, file (with lines), commit and date in `source`.
 - Not pinned here: the failure texts of `POST /api/billing` that both callers parse
   (`Abrechnung fehlgeschlagen…`, `bereits abgeschlossen`, `Ungültiges Belegdatum`) — M3's
   `BillingScenarioErrorPathTests` asserts them; v3 also maps `exception`
-  `AccessDeniedException` to "not found": the 403 of a refused tenant, and the 500 billing answered before
+  `AccessDeniedException` to "not found": the 500 billing answered before, and the 403 since eegfaktura-v3#48
   (`known-errors.md` #20).
 
 ## Refresh when a neighbour changes

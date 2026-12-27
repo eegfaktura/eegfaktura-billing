@@ -69,23 +69,20 @@ public class RestExceptionHandler {
         return new ResponseEntity<>(errorResponse, exception.getStatusCode());
     }
 
-    /** A refused tenant ({@code TenantContext.validateTenant}, which already wrote the one WARN): 403, no detail. */
+    /** A refused tenant: 403, no detail. Not logged here, {@code TenantContext.validateTenant} wrote the one WARN. */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(final AccessDeniedException exception) {
-        final ErrorResponse errorResponse = new ErrorResponse();
-        errorResponse.setHttpStatus(HttpStatus.FORBIDDEN.value());
-        errorResponse.setException(exception.getClass().getSimpleName());
-        errorResponse.setMessage("Access denied");
-        return new ResponseEntity<>(errorResponse, HttpStatus.FORBIDDEN);
+        final ResponseEntity<ErrorResponse> response = typeOnly(HttpStatus.FORBIDDEN, exception);
+        response.getBody().setMessage("Access denied");
+        return response;
     }
 
     /** Unreadable JSON or a malformed path/query value (e.g. an id that is no UUID): the caller's error. */
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ErrorResponse> handleBadRequest(final Exception exception) {
-        final ErrorResponse errorResponse = new ErrorResponse();
-        errorResponse.setHttpStatus(HttpStatus.BAD_REQUEST.value());
-        errorResponse.setException(exception.getClass().getSimpleName());
-        return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
+        // type only: the message may quote input values
+        log.atInfo().addKeyValue("error.type", exception.getClass().getName()).log("Unreadable request answered with 400");
+        return typeOnly(HttpStatus.BAD_REQUEST, exception);
     }
 
     @ExceptionHandler(Throwable.class)
@@ -101,15 +98,15 @@ public class RestExceptionHandler {
         } else {
             log.error("Unhandled exception", exception);
         }
-        return internalServerError(exception);
+        return typeOnly(HttpStatus.INTERNAL_SERVER_ERROR, exception);
     }
 
-    /** 500 with the type of the exception and no message (no detail leaks). */
-    private static ResponseEntity<ErrorResponse> internalServerError(final Throwable exception) {
+    /** The status with the type of the exception and no message (no detail leaks). */
+    private static ResponseEntity<ErrorResponse> typeOnly(final HttpStatus status, final Throwable exception) {
         final ErrorResponse errorResponse = new ErrorResponse();
-        errorResponse.setHttpStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+        errorResponse.setHttpStatus(status.value());
         errorResponse.setException(exception.getClass().getSimpleName());
-        return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+        return new ResponseEntity<>(errorResponse, status);
     }
 
 }

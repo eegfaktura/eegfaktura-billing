@@ -169,6 +169,7 @@ class BillingRunWebTests extends EndpointMatrix {
         stubRecordsOf(TestTokens.FOREIGN);
         mvc.perform(row(HttpMethod.GET, "/tenant/{tenantId}/settlementState")
                         .request(TestTokens.FOREIGN, OWN, TestTokens.admin()))
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.exception").value("AccessDeniedException"));
         verify(billingRunService, never()).findSettlementState(anyString());
     }
@@ -216,6 +217,7 @@ class BillingRunWebTests extends EndpointMatrix {
     void mailReportOfAnotherTenantsRunIsRefused() throws Exception {
         stubRecordsOf(TestTokens.FOREIGN);
         mvc.perform(row(HttpMethod.GET, "/{id}/mailReport").request(OWN, OWN, TestTokens.admin()))
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.exception").value("AccessDeniedException"));
         verify(billingRunService, never()).findMailReport(any());
     }
@@ -225,6 +227,7 @@ class BillingRunWebTests extends EndpointMatrix {
         stubRecordsOf(TestTokens.FOREIGN);
         mvc.perform(row(HttpMethod.GET, "/tenant/{tenantId}/mailReports")
                         .request(TestTokens.FOREIGN, OWN, TestTokens.admin()))
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.exception").value("AccessDeniedException"));
         verify(billingRunService, never()).findMailReports(anyString());
     }
