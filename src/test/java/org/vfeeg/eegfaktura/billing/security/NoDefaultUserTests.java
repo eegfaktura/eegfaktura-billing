@@ -30,7 +30,7 @@ class NoDefaultUserTests {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         PostgresContainerHolder.register(registry);
-        registry.add("app.jwt-public-key-file", () -> TestTokens.CERT_FILE.toString());
+        TestTokens.registerIssuer(registry);
     }
 
     @LocalServerPort
@@ -54,10 +54,10 @@ class NoDefaultUserTests {
 
     @Test
     void loginStaysBearerTokenOnly() throws Exception {
-        assertEquals(403, status(null));
-        assertEquals(403, status("Basic " + Base64.getEncoder().encodeToString("user:password".getBytes())));
+        assertEquals(401, status(null));
+        assertEquals(401, status("Basic " + Base64.getEncoder().encodeToString("user:password".getBytes())));
         assertEquals(403, status(TestTokens.userWithoutAdminRole()));
-        assertEquals(403, status(TestTokens.expired()));
+        assertEquals(401, status(TestTokens.expired()));
         // through the chain to the resource, which knows no such file
         assertEquals(404, status(TestTokens.admin()));
     }

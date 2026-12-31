@@ -109,7 +109,9 @@ The container is accepting the following environment variables as configuration:
   are not asked and count as accepting mail, answers already received stay valid, and the run is stored as `UNAVAILABLE`
   ("Domain-Prüfung nicht möglich" in the send report). `0` = no lookups; a run can exceed the budget by at most one
   lookup
-* `JWT_PUBLICKEYFILE` full path to the JWT public key file, used to decrypt JWT tokens from header (default = /billing/zertifikat-pub.pem)
+* `JWT_ISSUER_URI` (required, no default) URL of the Keycloak realm that issues the tokens, e.g.
+  `https://keycloak.example.org/realms/EEGFaktura`. It must equal the `iss` claim of the tokens exactly, and billing must be able
+  to reach it: the signing keys are read from there (OIDC discovery) with the first token, and again after a key rotation
 * `LOG_FORMAT` `json` (default: one JSON object per line on stdout, flat ECS field names) or `text`
   (`EcsTextFormatter`: the same fields, masked the same way, as one plain line `@timestamp LEVEL logger: message key=value …`
   with control characters escaped); any other value stops the start

@@ -33,7 +33,7 @@ import java.util.Map;
  * EEG-editable mail texts of billing (konzept-mail-texte-editierbar.md, section H; same schema as
  * eegfaktura-backend under /eeg/mailtemplates). Role EEG_ADMIN is required globally
  * (JwtSecurityConfig); the tenant is the request's "Tenant" header, checked against the token by
- * JwtRequestFilter and against every loaded row in the service.
+ * TenantAuthorizationFilter and against every loaded row in the service.
  */
 @RestController
 @RequestMapping(value = "/api/mailtemplates", produces = MediaType.APPLICATION_JSON_VALUE)

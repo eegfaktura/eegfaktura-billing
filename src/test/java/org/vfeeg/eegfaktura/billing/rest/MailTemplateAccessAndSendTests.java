@@ -7,11 +7,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.access.AccessDeniedException;
 import org.vfeeg.eegfaktura.billing.domain.BillingConfig;
 import org.vfeeg.eegfaktura.billing.domain.BillingMailTemplate;
-import org.vfeeg.eegfaktura.billing.security.Authority;
-import org.vfeeg.eegfaktura.billing.security.JwtAuthentication;
 import org.vfeeg.eegfaktura.billing.service.MailTemplateService;
 
 import java.util.List;
@@ -22,7 +19,6 @@ import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -89,9 +85,8 @@ class MailTemplateAccessAndSendTests extends MailTemplateIntegrationBase {
         mvc.perform(as(get(BASE + KEY + "/files/" + fileOfA), "admin", TENANT_B)).andExpect(status().isForbidden());
         mvc.perform(as(delete(BASE + KEY + "/files/" + fileOfA), "admin", TENANT_B)).andExpect(status().isForbidden());
         // the user of A only: B is not in the token
-        // (JwtRequestFilter refuses before any controller; it throws out of the filter chain)
-        assertThrows(AccessDeniedException.class, () ->
-                mvc.perform(as(get(BASE + KEY + "/files/" + fileOfA), "admin-no-mail", TENANT_B)));
+        // (TenantAuthorizationFilter refuses before any controller)
+        mvc.perform(as(get(BASE + KEY + "/files/" + fileOfA), "admin-no-mail", TENANT_B)).andExpect(status().isForbidden());
         mvc.perform(as(get(BASE + KEY + "/files/" + fileOfA), "admin-no-mail", TENANT_A)).andExpect(status().isOk());
         cleanup(TENANT_A);
     }
@@ -99,8 +94,7 @@ class MailTemplateAccessAndSendTests extends MailTemplateIntegrationBase {
     @Test
     @DisplayName("Without EEG_ADMIN or without token: 403 / 401")
     void roleRequired() throws Exception {
-        int noToken = mvc.perform(get("/api/mailtemplates").header("Tenant", TENANT_A)).andReturn().getResponse().getStatus();
-        assertTrue(noToken == 401 || noToken == 403, "status " + noToken);
+        mvc.perform(get("/api/mailtemplates").header("Tenant", TENANT_A)).andExpect(status().isUnauthorized());
         mvc.perform(as(get("/api/mailtemplates"), "user", TENANT_A)).andExpect(status().isForbidden());
         mvc.perform(as(put(BASE + KEY), "user", TENANT_A).contentType(MediaType.APPLICATION_JSON)
                 .content(body("subject", "x", "bodyHtml", "<p>a</p>", "version", 0))).andExpect(status().isForbidden());
@@ -173,8 +167,7 @@ class MailTemplateAccessAndSendTests extends MailTemplateIntegrationBase {
             config.setFooterText("Fuss <b>fett</b> &amp; mehr");
             billingConfigRepository.save(config);
         }
-        when(jwtTokenService.validateTokenAndGetAuthentication("admin-c")).thenReturn(new JwtAuthentication("admin-c",
-                List.of(new Authority(tenant), new Authority("ROLE_EEG_ADMIN")), false, "c@example.com"));
+        token("admin-c", "c@example.com", "EEG_ADMIN", tenant);
 
         mvc.perform(as(post(BASE + KEY + "/preview"), "admin-c", tenant).contentType(MediaType.APPLICATION_JSON)
                         .content(body("subject", "{eeg.name}", "bodyHtml",

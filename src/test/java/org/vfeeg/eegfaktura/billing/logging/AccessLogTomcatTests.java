@@ -18,7 +18,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.vfeeg.eegfaktura.billing.rest.Endpoint;
 import org.vfeeg.eegfaktura.billing.rest.TestTokens;
-import org.vfeeg.eegfaktura.billing.security.JwtRequestFilter;
+import org.vfeeg.eegfaktura.billing.security.TenantAuthorizationFilter;
 import org.vfeeg.eegfaktura.billing.security.TenantContext;
 import org.vfeeg.eegfaktura.billing.support.PostgresContainerHolder;
 
@@ -36,8 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The access line in the real servlet container: the tenant refusal leaves the filter chain as an exception and is
- * answered on Tomcat's error dispatch — the line carries the status the client actually gets.
+ * The access line in the real servlet container: the line carries the status the client actually
+ * gets, also for a request the filters refuse.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ExtendWith(OutputCaptureExtension.class)
@@ -46,7 +46,7 @@ class AccessLogTomcatTests {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         PostgresContainerHolder.register(registry);
-        registry.add("app.jwt-public-key-file", () -> TestTokens.CERT_FILE.toString());
+        TestTokens.registerIssuer(registry);
     }
 
     @LocalServerPort
@@ -55,7 +55,7 @@ class AccessLogTomcatTests {
     private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
     /** The refusal lines of the token and the tenant check. */
     private final ListAppender<ILoggingEvent> refusals = new ListAppender<>();
-    private final List<Logger> refusing = List.of((Logger) LoggerFactory.getLogger(JwtRequestFilter.class),
+    private final List<Logger> refusing = List.of((Logger) LoggerFactory.getLogger(TenantAuthorizationFilter.class),
             (Logger) LoggerFactory.getLogger(TenantContext.class));
 
     @BeforeEach
@@ -109,14 +109,14 @@ class AccessLogTomcatTests {
                 f.get("request.id"));
     }
 
-    /** The refusal leaves the chain as an exception: not its line, not its stack trace may quote the raw header. */
+    /** Nothing the refusal logs may quote the raw header. */
     @Test
     void refusedTenantHeaderIsNowhereInTheLog(CapturedOutput output) throws Exception {
         String header = "ZZ-REFUSED-HEADER";
 
         assertEquals(403, get("/api/fileData/" + Endpoint.ID, header, TestTokens.admin()).statusCode());
 
-        assertTrue(refused(JwtRequestFilter.class, Level.WARN), "the refusal was logged: " + refusals.list);
+        assertTrue(refused(TenantAuthorizationFilter.class, Level.WARN), "the refusal was logged: " + refusals.list);
         assertFalse(output.getAll().contains(header), output.getAll());
     }
 

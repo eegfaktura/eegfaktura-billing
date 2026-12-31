@@ -34,7 +34,14 @@ class DevProfileSecurityWebTests extends WebSliceTest {
 
     @Test
     void withTheDevProfileARequestWithoutTokenIsStillRefused() throws Exception {
-        mvc.perform(get("/api/fileData/" + Endpoint.ID).header("Tenant", OWN)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/fileData/" + Endpoint.ID).header("Tenant", OWN)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(fileDataService);
+    }
+
+    @Test
+    void withTheDevProfileAForeignTenantIsStillRefused() throws Exception {
+        mvc.perform(get("/api/fileData/" + Endpoint.ID).header("Tenant", TestTokens.FOREIGN)
+                .header("Authorization", TestTokens.admin())).andExpect(status().isForbidden());
         verifyNoInteractions(fileDataService);
     }
 

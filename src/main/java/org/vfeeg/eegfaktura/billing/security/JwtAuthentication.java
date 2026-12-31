@@ -1,16 +1,13 @@
 package org.vfeeg.eegfaktura.billing.security;
 
-import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 
-import java.util.ArrayList;
 import java.util.Collection;
 
-public class JwtAuthentication implements Authentication {
+public class JwtAuthentication extends AbstractAuthenticationToken {
 
-    private boolean isAuthenticated;
     private final String username;
-    private final Collection<Authority> authorities = new ArrayList<>();
     private final boolean superuser;
     private final String email;
     private final String clientId;
@@ -38,12 +35,12 @@ public class JwtAuthentication implements Authentication {
                              final boolean superuser,
                              final String email,
                              final String clientId) {
+        super(authorities);
         this.username = username;
-        this.authorities.addAll(authorities);
         this.superuser = superuser;
         this.email = email;
         this.clientId = clientId;
-        isAuthenticated = true;
+        setAuthenticated(true);
     }
 
     /** E-Mail-Claim des Tokens (Testmail "an mich"), oder null. */
@@ -66,37 +63,12 @@ public class JwtAuthentication implements Authentication {
     }
 
     @Override
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        return authorities;
-    }
-
-    @Override
     public Object getCredentials() {
         return username;
     }
 
     @Override
-    public Object getDetails() {
-        return null;
-    }
-
-    @Override
     public Object getPrincipal() {
-        return username;
-    }
-
-    @Override
-    public boolean isAuthenticated() {
-        return isAuthenticated;
-    }
-
-    @Override
-    public void setAuthenticated(boolean isAuthenticated) throws IllegalArgumentException {
-        this.isAuthenticated = isAuthenticated;
-    }
-
-    @Override
-    public String getName() {
         return username;
     }
 
@@ -108,8 +80,8 @@ public class JwtAuthentication implements Authentication {
         if (tenant == null || tenant.isBlank()) {
             return false;
         }
-        return authorities.stream()
-                .map(Authority::getAuthority)
+        return getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
                 .anyMatch(tenant::equalsIgnoreCase);
     }
 }

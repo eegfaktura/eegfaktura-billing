@@ -1,13 +1,9 @@
 package org.vfeeg.eegfaktura.billing.config;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.vfeeg.eegfaktura.billing.security.Authority;
-import org.vfeeg.eegfaktura.billing.security.JwtAuthentication;
-import org.vfeeg.eegfaktura.billing.security.JwtTokenService;
+import org.vfeeg.eegfaktura.billing.rest.TestTokens;
 import org.vfeeg.eegfaktura.billing.support.PostgresContainerHolder;
 
 import java.net.URI;
@@ -16,35 +12,23 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
 
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
-
 /**
- * Real HTTP requests against the started service, with a bearer token that the (mocked) token
- * service accepts as EEG admin of RC100100. The JWT check itself is tested elsewhere.
+ * Real HTTP requests against the started service, with the token of an EEG admin of RC100100.
  */
 abstract class SpringdocAccessTestBase {
 
     @DynamicPropertySource
     static void postgresqlProperties(DynamicPropertyRegistry registry) {
         PostgresContainerHolder.register(registry);
+        TestTokens.registerIssuer(registry);
     }
-
-    @MockitoBean
-    JwtTokenService jwtTokenService;
 
     @LocalServerPort
     int port;
 
-    @BeforeEach
-    void eegAdminToken() {
-        when(jwtTokenService.validateTokenAndGetAuthentication(anyString())).thenReturn(new JwtAuthentication(
-                "admin", List.of(new Authority("RC100100"), new Authority("ROLE_EEG_ADMIN"))));
-    }
-
     HttpResponse<String> getWithToken(final String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-                .header("Authorization", "Bearer x")
+                .header("Authorization", TestTokens.bearer(TestTokens.token(List.of("RC100100"), List.of(TestTokens.ADMIN_GROUP))))
                 .header("Tenant", "RC100100")
                 .GET().build();
         try (HttpClient client = HttpClient.newHttpClient()) {

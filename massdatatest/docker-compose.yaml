@@ -40,7 +40,7 @@ services:
       JDBC_DATABASE_URL: "jdbc:postgresql://eegfaktura-postgresql:5432/postgres"
       JDBC_DATABASE_USERNAME: "postgres"
       JDBC_DATABASE_PASSWORD: "S3cret"
-      JWT_PUBLICKEYFILE: "/billing/etc/zertifikat-pub.pem"
+      JWT_ISSUER_URI: "https://keycloak.example.org/realms/EEGFaktura" # your realm: as in the iss claim, reachable from the container
       MAIL_HOST: "postal.meinmx.at"
       MAIL_PORT: "25"
       MAIL_USER: "postal-meinmx-at"

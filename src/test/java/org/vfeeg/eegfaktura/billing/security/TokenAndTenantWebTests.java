@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -19,10 +18,7 @@ import org.vfeeg.eegfaktura.billing.service.FileDataService;
 import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -34,11 +30,11 @@ import static org.vfeeg.eegfaktura.billing.rest.TestTokens.FOREIGN;
 import static org.vfeeg.eegfaktura.billing.rest.TestTokens.OWN;
 
 /**
- * {@code JwtRequestFilter} and {@code JwtTokenService} through the real security chain: which
- * tokens authenticate. {@code GET /} is public, every other path needs {@code ROLE_EEG_ADMIN}.
+ * The token check and {@code TenantAuthorizationFilter} through the real security chain: which tokens
+ * authenticate, and for which tenants. {@code GET /} is public, every other path needs {@code ROLE_EEG_ADMIN}.
  */
 @WebMvcTest(controllers = {FileDataResource.class, HomeController.class})
-class JwtRequestFilterWebTests extends WebSliceTest {
+class TokenAndTenantWebTests extends WebSliceTest {
 
     @Autowired
     MockMvc mvc;
@@ -68,35 +64,44 @@ class JwtRequestFilterWebTests extends WebSliceTest {
 
     @Test
     void otherAuthorizationSchemeIsIgnored() throws Exception {
-        getFile("Basic dXNlcjpwYXNzd29yZA==").andExpect(status().isForbidden());
+        getFile("Basic dXNlcjpwYXNzd29yZA==").andExpect(status().isUnauthorized());
     }
 
     @Test
     void tokenSignedWithAnotherKeyIsRejected() throws Exception {
-        getFile(TestTokens.bearer(TestTokens.signedWithForeignKey())).andExpect(status().isForbidden());
+        getFile(TestTokens.bearer(TestTokens.signedWithForeignKey())).andExpect(status().isUnauthorized());
     }
 
     @Test
     void expiredTokenIsRejected() throws Exception {
-        getFile(TestTokens.bearer(TestTokens.expired())).andExpect(status().isForbidden());
+        getFile(TestTokens.bearer(TestTokens.expired())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenOfAnotherIssuerIsRejected() throws Exception {
+        getFile(TestTokens.bearer(TestTokens.ofAnotherIssuer())).andExpect(status().isUnauthorized());
+    }
+
+    // tracking billing 261205-mm4: exp is required, not only checked when present
+    @Test
+    void tokenWithoutExpiryIsRejected() throws Exception {
+        getFile(TestTokens.bearer(TestTokens.withoutExpiry())).andExpect(status().isUnauthorized());
     }
 
     /**
      * A token without a {@code tenant} claim authenticates since upstream #54 (the claim is read
-     * optionally), but it grants no tenant: the filter refuses the Tenant header — by throwing,
-     * like a foreign tenant (private known-errors.md #35) — before any resource runs.
+     * optionally), but it grants no tenant: the filter refuses the Tenant header like a
+     * foreign tenant, before any resource runs.
      */
     @Test
-    void tokenWithoutTenantClaimIsRefusedForAnyTenant() {
-        AccessDeniedException refused = assertThrows(AccessDeniedException.class,
-                () -> getFile(TestTokens.bearer(TestTokens.withoutTenantClaim())));
-        assertThat(refused.getMessage(), not(containsString(OWN)));
+    void tokenWithoutTenantClaimIsRefusedForAnyTenant() throws Exception {
+        getFile(TestTokens.bearer(TestTokens.withoutTenantClaim())).andExpect(status().isForbidden());
         verify(fileDataService, never()).get(any());
     }
 
     @Test
     void garbageTokenIsRejected() throws Exception {
-        getFile("Bearer not.a.jwt").andExpect(status().isForbidden());
+        getFile("Bearer not.a.jwt").andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -107,16 +112,13 @@ class JwtRequestFilterWebTests extends WebSliceTest {
 
     /**
      * The filter refuses a Tenant header that is not in the token before any resource runs (upstream
-     * #50). It does so by throwing out of the filter, which MockMvc surfaces as the exception; Tomcat
-     * answers 403 through its error path but logs an ERROR stack trace per refusal
-     * (private known-errors.md #35, a clean 403 from the filter would be the better contract).
+     * #50): path and record are not enough, the caller chooses them together with the header.
      */
     @Test
-    void foreignTenantHeaderIsRefusedByTheFilter() {
-        AccessDeniedException refused = assertThrows(AccessDeniedException.class, () ->
-                mvc.perform(get("/api/fileData/" + Endpoint.ID)
-                        .header("Tenant", FOREIGN).header(HttpHeaders.AUTHORIZATION, TestTokens.admin())));
-        assertThat(refused.getMessage(), not(containsString(FOREIGN)));
+    void foreignTenantHeaderIsRefusedByTheFilter() throws Exception {
+        mvc.perform(get("/api/fileData/" + Endpoint.ID)
+                        .header("Tenant", FOREIGN).header(HttpHeaders.AUTHORIZATION, TestTokens.admin()))
+                .andExpect(status().isForbidden());
         verify(fileDataService, never()).get(any());
     }
 
@@ -137,6 +139,19 @@ class JwtRequestFilterWebTests extends WebSliceTest {
     @Test
     void requestWithoutTenantHeaderPassesTheFilter() throws Exception {
         mvc.perform(get("/").header(HttpHeaders.AUTHORIZATION, TestTokens.admin())).andExpect(status().isOk());
+    }
+
+    /** A blank header counts as none: paths without a tenant work, tenant data stays closed. */
+    @Test
+    void blankTenantHeaderCountsAsNone() throws Exception {
+        mvc.perform(get("/").header("Tenant", " ").header(HttpHeaders.AUTHORIZATION, TestTokens.admin()))
+                .andExpect(status().isOk());
+        FileDataDTO file = new FileDataDTO();
+        file.setTenantId(OWN);
+        when(fileDataService.get(Endpoint.ID)).thenReturn(file);
+        mvc.perform(get("/api/fileData/" + Endpoint.ID)
+                        .header("Tenant", " ").header(HttpHeaders.AUTHORIZATION, TestTokens.admin()))
+                .andExpect(status().isForbidden());
     }
 
     @Test

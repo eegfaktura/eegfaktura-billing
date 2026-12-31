@@ -33,7 +33,6 @@ artifact's own POM in the local Maven repository on 2026-10-01.
 | Spring Boot starters (web, validation, data-jpa, flyway, security, oauth2-client, oauth2-resource-server, mail) | the service | 4.0.10 (parent POM) | Apache-2.0 |
 | `org.postgresql:postgresql` | JDBC driver | from the Spring Boot parent | BSD-2-Clause |
 | `org.flywaydb:flyway-database-postgresql` | schema migrations | from the Spring Boot parent | Apache-2.0 |
-| `com.auth0:java-jwt` | JWT verification | 4.5.0 | MIT |
 | `net.sf.jasperreports:jasperreports` | PDF documents | 7.0.7 | LGPL |
 | `jasperreports-functions`, `-fonts`, `-jdt`, `-pdf` | report functions, fonts, compiler, PDF export | 7.0.2 | LGPL |
 | `org.apache.poi:poi`, `poi-ooxml` | XLSX export | 5.4.1 | Apache-2.0 |
@@ -51,6 +50,7 @@ artifact's own POM in the local Maven repository on 2026-10-01.
 | `org.hamcrest:hamcrest-all` | assertions | 1.3 | BSD |
 | `org.jacoco:jacoco-maven-plugin` | coverage (build time, agent in the test JVM) | 0.8.13 | EPL-2.0 |
 | `net.datafaker:datafaker` | generated test data | 2.2.2 | Apache-2.0 |
+| `com.auth0:java-jwt` | signs the tokens of the web tests (test scope; no longer in the application) | 4.5.0 | MIT |
 | `org.json:json` | JSON classes for the JSONassert compare in the web tests (test scope; no longer in the application) | 20260719 | Public Domain |
 | `org.apache.pdfbox:pdfbox` (with `pdfbox-io`, `fontbox`, same version) | reading the text of the generated PDFs in the billing scenarios (M3) | 3.0.8 (Maven Central 2026-07-08, latest release) | Apache-2.0 (licence header of the POM; `<licenses>` inherited from `org.apache:apache:39`); its optional Bouncy Castle dependencies are not pulled; `commons-logging` stays at 1.3.5 from JasperReports |
 | `com.icegreen:greenmail` (core; without its `junit:junit` dependency, excluded in the POM) | local SMTP server in the mail tests (M5), started once per JVM by `support/GreenMailHolder` on a free port | 2.1.14 (Maven Central 2026-09-19, latest release) | Apache-2.0 (`<licenses>` of the parent `com.icegreen:greenmail-parent:2.1.14`); its `jakarta.mail-api`/`org.eclipse.angus:jakarta.mail`/`jakarta.activation-api` are managed by Spring Boot 4.0.10 to 2.1.5/2.0.5/2.1.4, the versions GreenMail declares; `angus-activation` 2.0.3 runtime |
@@ -65,7 +65,7 @@ artifact's own POM in the local Maven repository on 2026-10-01.
 | Service | Used for | Notes |
 |---|---|---|
 | PostgreSQL database `eegfaktura` | schema `billingj`; reads `base.billing_masterdata` | shared with the other services (`known-errors.md` #10) |
-| Keycloak realm `EEGFaktura` | issues the tokens; billing verifies them with the certificate in `JWT_PUBLICKEYFILE` | no network call from billing |
+| Keycloak realm `EEGFaktura` | issues the tokens; billing verifies them with the keys of the realm (`JWT_ISSUER_URI`) | billing calls the realm for OIDC discovery and its signing keys |
 | SMTP relay (`MAIL_HOST`, in the platform `eegfaktura-postfix`) | sending invoices by mail | |
 
 No licence audit runs automatically yet; the licences above were checked by hand from the POMs.

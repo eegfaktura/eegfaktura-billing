@@ -5,8 +5,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.vfeeg.eegfaktura.billing.security.Authority;
-import org.vfeeg.eegfaktura.billing.security.JwtAuthentication;
 import org.vfeeg.eegfaktura.billing.service.MailTemplateCatalog;
 
 import java.util.Arrays;
@@ -213,8 +211,7 @@ class MailTemplateIntegrationTests extends MailTemplateIntegrationBase {
     @DisplayName("Parallel uploads are serialized: the 500 KB limit holds")
     void parallelUploadsKeepTheLimit() throws Exception {
         String tenant = "TE500500";
-        when(jwtTokenService.validateTokenAndGetAuthentication("admin-p")).thenReturn(new JwtAuthentication("admin-p",
-                List.of(new Authority(tenant), new Authority("ROLE_EEG_ADMIN"))));
+        token("admin-p", null, "EEG_ADMIN", tenant);
         mvc.perform(as(delete(BASE + KEY), "admin-p", tenant)).andExpect(status().isNoContent());
         byte[] image = png(260, 260); // about 200 KB
         int parallel = 6;
