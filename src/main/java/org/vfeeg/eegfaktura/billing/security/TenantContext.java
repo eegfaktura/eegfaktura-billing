@@ -20,8 +20,8 @@ public class TenantContext {
     /**
      * Vergleicht den Mandanten aus Pfad oder Datensatz gegen den Mandanten der Anfrage.
      *
-     * Dass der Anfrage-Mandant tatsaechlich zum Benutzer gehoert, stellt JwtRequestFilter
-     * sicher — dort wird der Header gegen die Mandantenliste des Tokens geprueft. Erst
+     * Dass der Anfrage-Mandant tatsaechlich zum Benutzer gehoert, stellt
+     * TenantAuthorizationFilter sicher — dort wird der Header gegen die Mandantenliste des Tokens geprueft. Erst
      * beides zusammen ergibt eine Mandantentrennung: ohne den Filter wuerden hier nur
      * zwei Werte verglichen, die beide der Aufrufer bestimmt.
      */

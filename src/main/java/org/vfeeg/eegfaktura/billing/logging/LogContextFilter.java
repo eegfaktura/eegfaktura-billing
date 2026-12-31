@@ -12,8 +12,8 @@ import org.vfeeg.eegfaktura.billing.security.JwtAuthentication;
 import java.io.IOException;
 
 /**
- * Runs in the security chain right after {@code JwtRequestFilter}: once the token is valid and the requested tenant
- * was checked against it, puts {@code tenant.id} (the tenant the request works on, when the token grants it) and
+ * Runs in the security chain right after the token check: once the token is valid, puts
+ * {@code tenant.id} (the tenant the request works on, when the token grants it) and
  * {@code client.id} (the token's {@code azp}, the Keycloak client — not a person) into the MDC. A superuser on a
  * tenant its token does not name gets {@code support.access=true}. {@code tenant.id} is written only when the
  * upper-cased header has the format of a tenant ({@link LogFields#tenant}). Without a valid token both stay empty.

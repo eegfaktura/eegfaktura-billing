@@ -23,8 +23,7 @@ class SpringdocDisabledTests extends SpringdocAccessTestBase {
     @Test
     void swaggerUiNotServed() throws Exception {
         HttpResponse<String> response = getWithToken("/swagger-ui/index.html");
-        assertNotEquals(200, response.statusCode());
-        assertFalse(response.body().toLowerCase().contains("swagger"), response.body());
+        assertEquals(404, response.statusCode()); // the body of the 404 names the path
     }
 
     @Test

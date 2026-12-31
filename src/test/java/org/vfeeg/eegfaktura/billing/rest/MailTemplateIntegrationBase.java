@@ -13,6 +13,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,9 +25,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.vfeeg.eegfaktura.billing.repos.BillingConfigRepository;
 import org.vfeeg.eegfaktura.billing.repos.BillingMailTemplateRepository;
-import org.vfeeg.eegfaktura.billing.security.Authority;
-import org.vfeeg.eegfaktura.billing.security.JwtAuthentication;
-import org.vfeeg.eegfaktura.billing.security.JwtTokenService;
 import org.vfeeg.eegfaktura.billing.service.MailTemplateCatalog;
 import org.vfeeg.eegfaktura.billing.service.MailTemplateService;
 import org.vfeeg.eegfaktura.billing.support.PostgresContainerHolder;
@@ -45,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Shared setup of the /api/mailtemplates end-to-end tests (security filter chain, Flyway V1_16 with
- * ddl validation, PostgreSQL). The JWT check itself is mocked; JwtTokenService has its own tests.
+ * ddl validation, PostgreSQL). The JWT check itself is mocked; it has its own tests.
  */
 @SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureMockMvc
@@ -107,7 +106,7 @@ abstract class MailTemplateIntegrationBase {
     JdbcTemplate jdbcTemplate;
 
     @MockitoBean
-    JwtTokenService jwtTokenService;
+    JwtDecoder jwtDecoder;
 
     @MockitoBean
     JavaMailSender javaMailSender;
@@ -119,13 +118,20 @@ abstract class MailTemplateIntegrationBase {
         reset(javaMailSender);
         when(javaMailSender.createMimeMessage()).thenAnswer(inv -> new MimeMessage(Session.getInstance(new Properties())));
         // admin of A and B (both tenants in the token), with e-mail claim
-        when(jwtTokenService.validateTokenAndGetAuthentication("admin")).thenReturn(new JwtAuthentication("admin",
-                List.of(new Authority(TENANT_A), new Authority(TENANT_B), new Authority("ROLE_EEG_ADMIN")),
-                false, "admin@example.com"));
-        when(jwtTokenService.validateTokenAndGetAuthentication("admin-no-mail")).thenReturn(new JwtAuthentication(
-                "admin2", List.of(new Authority(TENANT_A), new Authority("ROLE_EEG_ADMIN"))));
-        when(jwtTokenService.validateTokenAndGetAuthentication("user")).thenReturn(new JwtAuthentication("user",
-                List.of(new Authority(TENANT_A), new Authority("ROLE_EEG_USER"))));
+        token("admin", "admin@example.com", "EEG_ADMIN", TENANT_A, TENANT_B);
+        token("admin-no-mail", null, "EEG_ADMIN", TENANT_A);
+        token("user", null, "EEG_USER", TENANT_A);
+    }
+
+    /** The bearer token {@code name} is valid and carries these claims. */
+    void token(String name, String email, String group, String... tenants) {
+        when(jwtDecoder.decode(name)).thenReturn(Jwt.withTokenValue(name).header("alg", "RS256")
+                .claim("preferred_username", name).claim("tenant", List.of(tenants)).claim("access_groups", List.of(group))
+                .claims(claims -> {
+                    if (email != null) {
+                        claims.put("email", email);
+                    }
+                }).build());
     }
 
     static <B extends AbstractMockHttpServletRequestBuilder<B>> B as(B request, String token, String tenant) {

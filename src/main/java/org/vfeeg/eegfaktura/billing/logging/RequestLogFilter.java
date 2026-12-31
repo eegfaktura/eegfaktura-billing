@@ -98,8 +98,7 @@ public class RequestLogFilter extends OncePerRequestFilter {
                 if (SKIPPED.contains(request.getRequestURI())) {
                     // no line
                 } else if (failure != null && !response.isCommitted()) {
-                    // the status the client gets is set by the container's error dispatch (e.g. 403 for the tenant
-                    // refusal JwtRequestFilter throws): written there
+                    // the status the client gets is set by the container's error dispatch: written there
                     request.setAttribute(PENDING, new Pending(start, MDC.getCopyOfContextMap(), route,
                             failure.getClass().getName()));
                 } else {

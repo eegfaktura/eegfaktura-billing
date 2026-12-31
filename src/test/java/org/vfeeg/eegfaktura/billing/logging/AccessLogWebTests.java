@@ -12,7 +12,6 @@ import org.slf4j.event.KeyValuePair;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.vfeeg.eegfaktura.billing.model.FileDataDTO;
@@ -20,7 +19,7 @@ import org.vfeeg.eegfaktura.billing.rest.Endpoint;
 import org.vfeeg.eegfaktura.billing.rest.FileDataResource;
 import org.vfeeg.eegfaktura.billing.rest.TestTokens;
 import org.vfeeg.eegfaktura.billing.rest.WebSliceTest;
-import org.vfeeg.eegfaktura.billing.security.JwtRequestFilter;
+import org.vfeeg.eegfaktura.billing.security.TenantAuthorizationFilter;
 import org.vfeeg.eegfaktura.billing.service.FileDataService;
 
 import java.util.ArrayList;
@@ -33,7 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -146,26 +144,25 @@ class AccessLogWebTests extends WebSliceTest {
 
     @Test
     void requestWithoutTokenIsLoggedAsRefusedWithoutTenantOrClient() throws Exception {
-        mvc.perform(get("/api/fileData/" + Endpoint.ID).header("Tenant", OWN)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/fileData/" + Endpoint.ID).header("Tenant", OWN)).andExpect(status().isUnauthorized());
 
         Map<String, Object> f = onlyLine().fields();
         assertEquals("refused", f.get("event.outcome"));
-        assertEquals(403, f.get("http.response.status_code"));
+        assertEquals(401, f.get("http.response.status_code"));
         assertFalse(f.containsKey("http.route"), "no route for a request the router never saw");
         assertNull(f.get("tenant.id"), "tenant only after the token check");
         assertNull(f.get("client.id"));
     }
 
-    /**
-     * The tenant refusal leaves the chain as an exception: MockMvc has no error dispatch, so no line yet — it is written
-     * on the container's error dispatch with the status the client gets (RequestLogFilterTests, AccessLogTomcatTests).
-     */
     @Test
-    void foreignTenantLineWaitsForTheErrorDispatch() {
-        assertThrows(AccessDeniedException.class, () -> mvc.perform(get("/api/fileData/" + Endpoint.ID)
-                .header("Tenant", FOREIGN).header(HttpHeaders.AUTHORIZATION, TestTokens.admin())));
+    void foreignTenantIsLoggedAsRefusedWithoutTheTenant() throws Exception {
+        mvc.perform(get("/api/fileData/" + Endpoint.ID).header("Tenant", FOREIGN)
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.admin())).andExpect(status().isForbidden());
 
-        assertTrue(lines.isEmpty(), "no line before the error dispatch: " + lines);
+        Map<String, Object> f = onlyLine().fields();
+        assertEquals("refused", f.get("event.outcome"));
+        assertEquals(403, f.get("http.response.status_code"));
+        assertNull(f.get("tenant.id"), "a refused tenant is not logged as the tenant worked on");
     }
 
     @Test
@@ -239,19 +236,19 @@ class AccessLogWebTests extends WebSliceTest {
         assertNull(f.get("support.access"));
     }
 
-    /** The refusal warning of JwtRequestFilter names neither the requested tenant (a raw header) nor the user. */
+    /** The refusal warning of TenantAuthorizationFilter names neither the requested tenant (a raw header) nor the user. */
     @Test
-    void foreignTenantWarningNamesNoUser() {
-        Logger filterLog = (Logger) org.slf4j.LoggerFactory.getLogger(JwtRequestFilter.class);
+    void foreignTenantWarningNamesNoUser() throws Exception {
+        Logger filterLog = (Logger) org.slf4j.LoggerFactory.getLogger(TenantAuthorizationFilter.class);
         filterLog.addAppender(appender);
         try {
-            assertThrows(AccessDeniedException.class, () -> mvc.perform(get("/api/fileData/" + Endpoint.ID)
-                    .header("Tenant", FOREIGN).header(HttpHeaders.AUTHORIZATION, TestTokens.admin())));
+            mvc.perform(get("/api/fileData/" + Endpoint.ID)
+                    .header("Tenant", FOREIGN).header(HttpHeaders.AUTHORIZATION, TestTokens.admin()));
         } finally {
             filterLog.detachAppender(appender);
         }
         String warning = lines.stream()
-                .filter(l -> l.logger().equals(JwtRequestFilter.class.getName()) && l.level() == Level.WARN)
+                .filter(l -> l.logger().equals(TenantAuthorizationFilter.class.getName()) && l.level() == Level.WARN)
                 .map(Line::message).findFirst().orElseThrow();
         assertFalse(warning.contains(FOREIGN), warning);
         assertFalse(warning.contains("test-admin"), warning);

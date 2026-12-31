@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
  * {@link MailTemplateValues}.
  *
  * Tenant isolation: the resource passes the request tenant (checked against the token by
- * JwtRequestFilter); every stored row is loaded first and then checked with
+ * TenantAuthorizationFilter); every stored row is loaded first and then checked with
  * {@link TenantContext#validateTenant}.
  */
 @Service

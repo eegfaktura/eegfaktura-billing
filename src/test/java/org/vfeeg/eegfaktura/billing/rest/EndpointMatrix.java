@@ -7,7 +7,6 @@ import org.mockito.Mockito;
 import org.mockito.invocation.Invocation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Arrays;
@@ -17,7 +16,6 @@ import java.util.stream.Stream;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.vfeeg.eegfaktura.billing.rest.TestTokens.FOREIGN;
@@ -29,7 +27,7 @@ import static org.vfeeg.eegfaktura.billing.rest.TestTokens.OWN;
  * returns a record of a given community ({@link #stubRecordsOf}) or nothing ({@link #stubUnknownIds}).
  *
  * <p>A refused foreign tenant or a missing header answers 403 ({@code RestExceptionHandler}); a header
- * tenant that is not in the token's {@code tenant} claim is refused by {@code JwtRequestFilter}.
+ * tenant that is not in the token's {@code tenant} claim is refused by {@code TenantAuthorizationFilter}.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class EndpointMatrix extends WebSliceTest {
@@ -69,9 +67,9 @@ public abstract class EndpointMatrix extends WebSliceTest {
 
     @ParameterizedTest
     @MethodSource("all")
-    void noTokenIsForbidden(Endpoint e) throws Exception {
+    void noTokenIsUnauthorized(Endpoint e) throws Exception {
         stubRecordsOf(OWN);
-        mvc.perform(e.request(OWN, OWN, null)).andExpect(status().isForbidden());
+        mvc.perform(e.request(OWN, OWN, null)).andExpect(status().isUnauthorized());
         assertNoServiceCalled();
     }
 
@@ -109,15 +107,13 @@ public abstract class EndpointMatrix extends WebSliceTest {
 
     /**
      * Header, path, body and stored record all name a community the token does not carry. The filter
-     * refuses with an exception: MockMvc has no error dispatch, the container turns it into 403
-     * ({@code AccessLogTomcatTests}).
+     * refuses before the resource runs.
      */
     @ParameterizedTest
     @MethodSource("all")
-    void headerTenantNotInTokenClaimIsRefusedByTheFilter(Endpoint e) {
+    void headerTenantNotInTokenClaimIsRefusedByTheFilter(Endpoint e) throws Exception {
         stubRecordsOf(FOREIGN);
-        assertThrows(AccessDeniedException.class,
-                () -> mvc.perform(e.request(FOREIGN, FOREIGN, TestTokens.admin())));
+        mvc.perform(e.request(FOREIGN, FOREIGN, TestTokens.admin())).andExpect(status().isForbidden());
         assertNoServiceCalled();
     }
 
