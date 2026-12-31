@@ -1,8 +1,6 @@
 package org.vfeeg.eegfaktura.billing.model;
 
-import jakarta.persistence.Column;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
@@ -18,6 +16,9 @@ public class BillingConfigDTO {
     private UUID headerImageFileDataId;
     private UUID footerImageFileDataId;
     private boolean isCreateCreditNotesForAllProducers;
+    // null in a request = unchanged (an older web does not send these two); a response always has them
+    private Boolean ccToEeg;
+    private Boolean printIssuerPhone;
     private String beforeItemsTextInvoice;
     private String beforeItemsTextCreditNote;
     private String beforeItemsTextInfo;

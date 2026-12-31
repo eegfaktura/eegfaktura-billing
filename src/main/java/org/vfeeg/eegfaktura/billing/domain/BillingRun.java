@@ -40,14 +40,26 @@ public class BillingRun {
     @Column
     private LocalDateTime runStatusDateTime;
 
+    @Column (columnDefinition = "TEXT")
+    private String errorSummary;
+
     @Column
     private String mailStatus;
 
     @Column (columnDefinition = "TEXT")
     private String sendMailProtocol;
 
+    /** The last mail run sent the default text: the EEG's own mail text could not be used (platform#280). */
+    @Column(nullable = false)
+    private boolean mailTemplateFallback;
+
     @Column
     private LocalDateTime mailStatusDateTime;
+
+    /** The domain check of the last mail run (platform#252); null before it. */
+    @Column
+    @Enumerated(EnumType.STRING)
+    private MailDomainCheck mailDomainCheck;
 
     @Column
     private String sepaStatus;

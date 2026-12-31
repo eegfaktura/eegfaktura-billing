@@ -36,6 +36,15 @@ public class BillingConfig {
     @Column
     private boolean isCreateCreditNotesForAllProducers;
 
+    /** Copy of every billing mail to the EEG's address (platform#252); read at send time. */
+    @Column(nullable = false)
+    private boolean ccToEeg;
+
+    /** Print the EEG's phone number on new documents and in the mail contact block (platform#305). */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean printIssuerPhone = true;
+
     @Column
     private String beforeItemsTextInvoice;
 

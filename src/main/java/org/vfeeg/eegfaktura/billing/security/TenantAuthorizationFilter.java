@@ -5,10 +5,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -16,30 +14,36 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Rejects requests for a tenant that is not listed in the token.
+ * Refuses a request whose {@code Tenant} header names a tenant that is not in the token.
  *
- * Must run after TenantFilter (@Order(1)), which fills TenantContext. Do not add it to the Spring
- * Security chain: that chain runs earlier (order -100), when TenantContext is still empty.
+ * <p>Must run after {@link TenantFilter} ({@code @Order(1)}), which fills {@link TenantContext}. Do not add it to the
+ * Spring Security chain: that one runs earlier (order -100), when {@code TenantContext} is still empty and the check
+ * would never refuse anything. The chain still surrounds this filter, so it answers the exception with 403.
+ *
+ * <p>No or a blank header is not refused here: the resources compare the tenant with
+ * {@link TenantContext#validateTenant}, and paths without a tenant (e.g. "/") must work without one. The realm role
+ * "superuser" (operator/support) may request every tenant, as in backend and energystore.
  */
 @Slf4j
 @Component
-@Profile("!dev")
 @Order(2)
 public class TenantAuthorizationFilter extends OncePerRequestFilter {
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        Authority currentTenant = TenantContext.getCurrentTenant();
+    protected void doFilterInternal(final HttpServletRequest request, final HttpServletResponse response,
+                                    final FilterChain chain) throws ServletException, IOException {
+        final Authority current = TenantContext.getCurrentTenant();
+        final String requestedTenant = current == null ? null : current.getAuthority();
 
-        if (authentication != null && authentication.isAuthenticated() && currentTenant != null
-                && currentTenant.getAuthority() != null && !currentTenant.getAuthority().isBlank()) {
-            if (!authentication.getAuthorities().contains(currentTenant)) {
-                log.error("User {} not granted permission for tenant {}", authentication.getName(), currentTenant.getAuthority());
-                throw new AccessDeniedException("User not granted permission for " + currentTenant.getAuthority());
-            }
+        if (requestedTenant != null && !requestedTenant.isBlank()
+                && SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthentication authentication
+                && !authentication.isSuperuser()
+                && !authentication.hasTenant(requestedTenant)) {
+            // neither the user name (no user tracking, decided 2026-10-29) nor the raw header
+            log.warn("Token does not grant the requested tenant");
+            throw new AccessDeniedException("User not granted permission for the requested tenant");
         }
 
-        filterChain.doFilter(request, response);
+        chain.doFilter(request, response);
     }
 }

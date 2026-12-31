@@ -2,7 +2,6 @@ package org.vfeeg.eegfaktura.billing.service;
 
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.vfeeg.eegfaktura.billing.domain.BillingConfig;
@@ -11,9 +10,9 @@ import org.vfeeg.eegfaktura.billing.model.BillingConfigDTO;
 import org.vfeeg.eegfaktura.billing.model.BillingConfigImageType;
 import org.vfeeg.eegfaktura.billing.repos.BillingConfigRepository;
 import org.vfeeg.eegfaktura.billing.repos.FileDataRepository;
+import org.vfeeg.eegfaktura.billing.util.FileTypeDetector;
 import org.vfeeg.eegfaktura.billing.util.NotFoundException;
 
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -60,15 +59,13 @@ public class BillingConfigService {
             FileData fileData = new FileData();
             fileData.setData(multipartFile.getInputStream().readAllBytes());
             fileData.setName(multipartFile.getOriginalFilename());
-            String contentType = multipartFile.getContentType();
-            if (contentType!=null
-                    &&!contentType.equals("image/png")
-                    &&!contentType.equals("image/jpg")
-                    &&!contentType.equals("image/jpeg")
-                    &&!contentType.equals("image/gif")) {
-                throw new IllegalArgumentException("Filetype not supported (only png/jpg/gif)");
-            }
+            // Typ am Inhalt, nicht am Content-Type des Clients: ein Upload ohne oder mit
+            // falschem Content-Type kam frueher ungeprueft durch.
+            String contentType = FileTypeDetector.detect(fileData.getData())
+                    .filter(type -> !type.equals(FileTypeDetector.PDF))
+                    .orElseThrow(() -> new IllegalArgumentException("Filetype not supported (only png/jpg/gif)"));
             fileData.setMimeType(contentType);
+            fileData.setTenantId(billingConfigDTO.getTenantId());
             fileData = fileDataRepository.save(fileData);
             if (billingConfigImageType==BillingConfigImageType.LOGO_IMAGE) {
                 if (billingConfigDTO.getHeaderImageFileDataId()!=null) {
@@ -113,13 +110,6 @@ public class BillingConfigService {
         billingConfigRepository.save(billingConfig);
     }
 
-    public List<BillingConfigDTO> findAll() {
-        final List<BillingConfig> billingConfigs = billingConfigRepository.findAll(Sort.by("id"));
-        return billingConfigs.stream()
-                .map(billingConfig -> mapToDTO(billingConfig, new BillingConfigDTO()))
-                .toList();
-    }
-
     public BillingConfigDTO get(final UUID id) {
         return billingConfigRepository.findById(id)
                 .map(billingConfig -> mapToDTO(billingConfig, new BillingConfigDTO()))
@@ -158,6 +148,8 @@ public class BillingConfigService {
         billingConfigDTO.setHeaderImageFileDataId(billingConfig.getHeaderImageFileDataId());
         billingConfigDTO.setFooterImageFileDataId(billingConfig.getFooterImageFileDataId());
         billingConfigDTO.setCreateCreditNotesForAllProducers(billingConfig.isCreateCreditNotesForAllProducers());
+        billingConfigDTO.setCcToEeg(billingConfig.isCcToEeg());
+        billingConfigDTO.setPrintIssuerPhone(billingConfig.isPrintIssuerPhone());
         billingConfigDTO.setBeforeItemsTextInvoice(billingConfig.getBeforeItemsTextInvoice());
         billingConfigDTO.setBeforeItemsTextCreditNote(billingConfig.getBeforeItemsTextCreditNote());
         billingConfigDTO.setBeforeItemsTextInfo(billingConfig.getBeforeItemsTextInfo());
@@ -183,6 +175,13 @@ public class BillingConfigService {
         // Konfiguration per PUT auf den eigenen Mandanten umhaengen) sowie die FileData-IDs
         // fuer Logo, Fusszeile und Vorlage (sonst waere jede bekannte Datei-ID lesbar).
         billingConfig.setCreateCreditNotesForAllProducers(billingConfigDTO.isCreateCreditNotesForAllProducers());
+        // null = not sent (older web): keep the stored value, on create the entity defaults (false / true) apply
+        if (billingConfigDTO.getCcToEeg() != null) {
+            billingConfig.setCcToEeg(billingConfigDTO.getCcToEeg());
+        }
+        if (billingConfigDTO.getPrintIssuerPhone() != null) {
+            billingConfig.setPrintIssuerPhone(billingConfigDTO.getPrintIssuerPhone());
+        }
 
         billingConfig.setBeforeItemsTextInvoice(billingConfigDTO.getBeforeItemsTextInvoice());
         billingConfig.setBeforeItemsTextCreditNote(billingConfigDTO.getBeforeItemsTextCreditNote());
@@ -199,12 +198,17 @@ public class BillingConfigService {
         billingConfig.setFooterText(billingConfigDTO.getFooterText());
         billingConfig.setDocumentNumberSequenceLength(billingConfigDTO.getDocumentNumberSequenceLength());
 
-        billingConfig.setInvoiceNumberPrefix(billingConfigDTO.getInvoiceNumberPrefix());
-        billingConfig.setCreditNoteNumberPrefix(billingConfigDTO.getCreditNoteNumberPrefix());
+        // trimmed (known-errors #15): " R" and "R" print the same number, so they are one prefix
+        billingConfig.setInvoiceNumberPrefix(trimmed(billingConfigDTO.getInvoiceNumberPrefix()));
+        billingConfig.setCreditNoteNumberPrefix(trimmed(billingConfigDTO.getCreditNoteNumberPrefix()));
         billingConfig.setInvoiceNumberStart(billingConfigDTO.getInvoiceNumberStart());
         billingConfig.setCreditNoteNumberStart(billingConfigDTO.getCreditNoteNumberStart());
 
         return billingConfig;
+    }
+
+    private static String trimmed(String prefix) {
+        return prefix == null ? null : prefix.trim();
     }
 
 }

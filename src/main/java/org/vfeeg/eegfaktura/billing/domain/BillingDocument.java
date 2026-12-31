@@ -134,6 +134,11 @@ public class BillingDocument {
     @Column
     private String issuerCompanyRegisterNumber;
 
+    // Rechtsform der Gemeinschaft beim Erstellen (verein, genossenschaft, gesellschaft, keine), waehlt die
+    // Bezeichnung der Registernummer; null bei Belegen vor platform#263 ("Firmennummer")
+    @Column
+    private String issuerLegalForm;
+
     @Column
     private String issuerBankName;
 
@@ -146,16 +151,18 @@ public class BillingDocument {
     @Column
     private String issuerBankCreditorId; // Creditor ID Mitglied
 
-    @Column
+    // Explicit name: since Hibernate 7 the default naming strategy puts an underscore after a digit
+    // (vat1_percent); the column was created as vat1percent.
+    @Column(name = "vat1percent")
     private BigDecimal vat1Percent;
 
-    @Column
+    @Column(name = "vat1sum_in_euro")
     private BigDecimal vat1SumInEuro;
 
-    @Column
+    @Column(name = "vat2percent")
     private BigDecimal vat2Percent;
 
-    @Column
+    @Column(name = "vat2sum_in_euro")
     private BigDecimal vat2SumInEuro;
 
     @Column
@@ -169,6 +176,18 @@ public class BillingDocument {
 
     @Column
     private BillingDocumentType billingDocumentType;
+
+    /** Outcome of the last mail hand-over; null = never mailed (platform#252). Written only by the mail run. */
+    @Column
+    @Enumerated(EnumType.STRING)
+    private MailOutcome mailOutcome;
+
+    @Column
+    private OffsetDateTime mailOutcomeAt;
+
+    /** Short German reason for the EEG, e.g. the address parts that were left out. */
+    @Column
+    private String mailOutcomeDetail;
 
     @ManyToOne(fetch = FetchType.LAZY)
     private BillingRun billingRun;

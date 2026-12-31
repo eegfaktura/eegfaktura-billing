@@ -1,0 +1,70 @@
+package org.vfeeg.eegfaktura.billing.service;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import org.vfeeg.eegfaktura.billing.domain.BillingRun;
+import org.vfeeg.eegfaktura.billing.domain.BillingRunStatus;
+import org.vfeeg.eegfaktura.billing.logging.LogFields;
+import org.vfeeg.eegfaktura.billing.repos.BillingRunRepository;
+
+import java.lang.management.ManagementFactory;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+
+/**
+ * A run left RUNNING by a crash or restart was never recovered and blocked its period (tracking billing 261105-mm1).
+ * At start, every run claimed before this JVM started, or without a claim time, is set to FAILED; FAILED can be
+ * claimed again, so the run can be restarted.
+ *
+ * <p>Assumes one billing instance at a time: the Deployment has one replica with strategy {@code Recreate}
+ * (eegfaktura-gitops {@code base/billing.yaml}), so no other process can be calculating a run claimed before this
+ * one started. With several instances or a rolling update this would fail a run another instance is still working on.
+ * Runs claimed after the JVM start (requests accepted before the application is ready) keep their status.
+ */
+@Component
+@Slf4j
+public class InterruptedRunRecovery {
+
+    static final String ERROR_SUMMARY = "Berechnung abgebrochen (billing wurde neu gestartet). Bitte den Lauf erneut"
+            + " starten.";
+
+    private final BillingRunRepository billingRunRepository;
+
+    public InterruptedRunRecovery(final BillingRunRepository billingRunRepository) {
+        this.billingRunRepository = billingRunRepository;
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void failRunsOfEarlierProcesses() {
+        // run_status_date_time is written with LocalDateTime.now(), so the JVM start in the same default zone
+        failRunsClaimedBefore(LocalDateTime.ofInstant(
+                Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()), ZoneId.systemDefault()));
+    }
+
+    /**
+     * Fails the runs claimed before {@code startedAt} and those without a claim time (the column is nullable,
+     * eegfaktura-dev#54 #11), one warning per run with its id and community. The update decides, so a run changed
+     * meanwhile is neither set nor named. A claim time later than now cannot come from this process (clock or time
+     * zone changed): the run stays as it is, with a warning naming it.
+     */
+    int failRunsClaimedBefore(final LocalDateTime startedAt) {
+        final LocalDateTime now = LocalDateTime.now();
+        int failed = 0;
+        for (BillingRun run : billingRunRepository.findByRunStatus(BillingRunStatus.RUNNING)) {
+            if (billingRunRepository.failRunning(run.getId(), startedAt, ERROR_SUMMARY, now) == 1) {
+                failed++;
+                log.atWarn().addKeyValue(LogFields.EVENT_ACTION, "billing_run.recovered")
+                        .addKeyValue(LogFields.TENANT_ID, LogFields.tenant(run.getTenantId()))
+                        .log("Billing run {} left RUNNING by an earlier process set to FAILED", run.getId());
+            } else if (run.getRunStatusDateTime() != null && run.getRunStatusDateTime().isAfter(now)) {
+                log.atWarn().addKeyValue(LogFields.EVENT_ACTION, "billing_run.claimed_in_future")
+                        .addKeyValue(LogFields.TENANT_ID, LogFields.tenant(run.getTenantId()))
+                        .log("Billing run {} is RUNNING with a claim time in the future, left as it is", run.getId());
+            }
+        }
+        return failed;
+    }
+}

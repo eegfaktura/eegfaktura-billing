@@ -50,6 +50,7 @@ public class BillingDocumentDTO {
     private String issuerTaxId;
     private String issuerVatId;
     private String issuerCompanyRegisterNumber;
+    private String issuerLegalForm;
     private String issuerBankName;
     private String issuerBankIBAN;
     private String issuerBankOwner;

@@ -24,6 +24,8 @@ public class BillingRunDTO {
 
     private LocalDateTime runStatusDateTime;
 
+    private String errorSummary;
+
     private String mailStatus;
 
     private String sendMailProtocol;
@@ -37,5 +39,8 @@ public class BillingRunDTO {
     private Integer numberOfInvoices;
 
     private Integer numberOfCreditNotes;
+
+    /** The EEG's mail text could not be used, the last mail run sent the default text (from the protocol). */
+    private boolean mailTemplateFallback;
 
 }

@@ -13,22 +13,14 @@
 	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="One Empty Record"/>
 	<property name="net.sf.jasperreports.awt.ignore.missing.font" value="true"/>
 	<dataset name="tblItems" uuid="f6df2d88-b7fb-4b8e-942d-520718b4e1d3">
-		<parameter name="text" class="java.lang.String"/>
-		<parameter name="pricePerUnit" class="java.lang.String"/>
-		<parameter name="netValue" class="java.lang.String"/>
-		<parameter name="discountPercent" class="java.lang.String"/>
-		<parameter name="vatPercent" class="java.lang.String"/>
-		<parameter name="vetVaueInEuro" class="java.lang.String"/>
-		<parameter name="grossValue" class="java.lang.String"/>
-		<parameter name="amount" class="java.lang.String"/>
 		<field name="text" class="java.lang.String"/>
 		<field name="pricePerUnit" class="java.lang.String"/>
 		<field name="netValue" class="java.lang.String"/>
 		<field name="discountPercent" class="java.lang.String"/>
 		<field name="vatPercent" class="java.lang.String"/>
-		<field name="vetVaueInEuro" class="java.lang.String"/>
 		<field name="grossValue" class="java.lang.String"/>
 		<field name="amount" class="java.lang.String"/>
+		<field name="rowType" class="java.lang.String"/>
 	</dataset>
 	<parameter name="issuerName" class="java.lang.String"/>
 	<parameter name="issuerAddressLine1" class="java.lang.String"/>
@@ -40,6 +32,7 @@
 	<parameter name="issuerMail" class="java.lang.String"/>
 	<parameter name="issuerWebsite" class="java.lang.String"/>
 	<parameter name="issuerCompanyRegisterNumber" class="java.lang.String"/>
+	<parameter name="issuerCompanyRegisterNumberLabel" class="java.lang.String"/>
 	<parameter name="issuerBankCreditorId" class="java.lang.String"/>
 	<parameter name="documentType" class="java.lang.String"/>
 	<parameter name="documentDate" class="java.lang.String"/>
@@ -52,7 +45,6 @@
 	<parameter name="recipientBankOwner" class="java.lang.String"/>
 	<parameter name="recipientSepaMandateReference" class="java.lang.String"/>
 	<parameter name="recipientVatId" class="java.lang.String"/>
-	<parameter name="recipientTaxId" class="java.lang.String"/>
 	<parameter name="recipientAddressLine1" class="java.lang.String"/>
 	<parameter name="recipientAddressLine2" class="java.lang.String"/>
 	<parameter name="recipientAddressLine3" class="java.lang.String"/>
@@ -84,7 +76,7 @@
 	+(LEN(T($P{issuerWebsite}))>0 ? " W:" + T($P{issuerWebsite}) : "")]]></expression>
 	</variable>
 	<variable name="issuerCompanyRegisterNumber" resetType="None" class="java.lang.String">
-		<expression><![CDATA[LEN(T($P{issuerCompanyRegisterNumber}))>0? "Firmennummer: "+T($P{issuerCompanyRegisterNumber}) : ""]]></expression>
+		<expression><![CDATA[LEN(T($P{issuerCompanyRegisterNumber}))>0? $P{issuerCompanyRegisterNumberLabel}+": "+T($P{issuerCompanyRegisterNumber}) : ""]]></expression>
 	</variable>
 	<background splitType="Stretch"/>
 	<title height="350" splitType="Immediate">
@@ -152,7 +144,7 @@
 		<element kind="textField" uuid="5c501b78-ae9b-4fb5-9070-2c28911a4096" stretchType="ContainerHeight" x="305" y="225" width="205" height="15" textAdjust="StretchHeight" blankWhenNull="true" printRepeatedValues="false" removeLineWhenBlank="true" bold="true" hTextAlign="Right">
 			<expression><![CDATA[LEN(T($P{documentNumber}))>0 ? "Nummer: "+$P{documentNumber} : "-- E N T W U R F --"]]></expression>
 		</element>
-		<element kind="image" uuid="b896e690-51ec-4ebf-b642-630a3a99f6d5" x="260" y="0" width="248" height="85" onErrorType="Blank" usingCache="true">
+		<element kind="image" uuid="b896e690-51ec-4ebf-b642-630a3a99f6d5" x="260" y="0" width="250" height="85" onErrorType="Blank" usingCache="true" hImageAlign="Right">
 			<expression><![CDATA[$P{logo} != null ? new java.io.ByteArrayInputStream($P{logo}) : null]]></expression>
 		</element>
 		<element kind="textField" uuid="530b7b2c-5120-4f7e-b320-d54a262c79c4" stretchType="ContainerHeight" x="240" y="300" width="270" height="15" blankWhenNull="true" printRepeatedValues="false" removeLineWhenBlank="true" hTextAlign="Right">
@@ -182,7 +174,7 @@
 			<property name="com.jaspersoft.studio.unit.width" value="px"/>
 			<property name="com.jaspersoft.studio.unit.height" value="px"/>
 		</element>
-		<element kind="image" uuid="a5d0d701-7811-437a-a381-1885e2adb0b2" x="260" y="0" width="248" height="85" onErrorType="Blank" usingCache="true">
+		<element kind="image" uuid="a5d0d701-7811-437a-a381-1885e2adb0b2" x="260" y="0" width="250" height="85" onErrorType="Blank" usingCache="true" hImageAlign="Right">
 			<expression><![CDATA[$P{logo} != null ? new java.io.ByteArrayInputStream($P{logo}) : null]]></expression>
 		</element>
 		<property name="com.jaspersoft.studio.unit.height" value="pixel"/>
@@ -258,14 +250,22 @@
 								<bottomPen lineWidth="1.0" lineStyle="Solid"/>
 							</box>
 						</columnHeader>
-						<detailCell height="25">
-							<element kind="textField" uuid="076bb6e8-fa9a-4d53-a9fc-9e6f61986264" x="0" y="0" width="194" height="19" fontSize="8.0" textAdjust="StretchHeight">
+						<detailCell height="16">
+							<element kind="line" uuid="10000001-aaaa-bbbb-cccc-000000000000" x="0" y="0" width="200" height="1" forecolor="#D0D0D0" positionType="FixRelativeToTop">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="line" uuid="20000001-aaaa-bbbb-cccc-000000000000" x="0" y="15" width="200" height="1" forecolor="#D0D0D0" positionType="FixRelativeToBottom">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="textField" uuid="076bb6e8-fa9a-4d53-a9fc-9e6f61986264" x="3" y="2" width="194" height="12" fontSize="8.0" markup="styled" textAdjust="StretchHeight">
 								<expression><![CDATA[$F{text}
 +(!T($F{discountPercent}).startsWith("0,00") ? "\nRabatt: "+$F{discountPercent} : "")]]></expression>
 							</element>
 							<property name="com.jaspersoft.studio.unit.width" value="px"/>
 							<property name="com.jaspersoft.studio.unit.height" value="px"/>
-							<box padding="3"/>
+							<box padding="0"/>
 						</detailCell>
 						<property name="com.jaspersoft.studio.components.table.model.column.name" value="Column1"/>
 						<property name="com.jaspersoft.studio.unit.width" value="px"/>
@@ -280,13 +280,21 @@
 								<bottomPen lineWidth="1.0" lineStyle="Solid"/>
 							</box>
 						</columnHeader>
-						<detailCell height="25">
-							<element kind="textField" uuid="4c381b98-0be0-4cdf-84c1-4a380301f8eb" x="0" y="0" width="54" height="19" fontSize="8.0" textAdjust="StretchHeight" hTextAlign="Right">
+						<detailCell height="16">
+							<element kind="line" uuid="10000002-aaaa-bbbb-cccc-000000000000" x="0" y="0" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToTop">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="line" uuid="20000002-aaaa-bbbb-cccc-000000000000" x="0" y="15" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToBottom">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="textField" uuid="4c381b98-0be0-4cdf-84c1-4a380301f8eb" x="3" y="2" width="54" height="12" fontSize="8.0" markup="styled" textAdjust="ScaleFont" hTextAlign="Right">
 								<expression><![CDATA[$F{amount}]]></expression>
 								<property name="com.jaspersoft.studio.unit.width" value="pixel"/>
 							</element>
 							<property name="com.jaspersoft.studio.unit.width" value="px"/>
-							<box padding="3"/>
+							<box padding="0"/>
 						</detailCell>
 						<property name="com.jaspersoft.studio.components.table.model.column.name" value="Column2"/>
 						<property name="com.jaspersoft.studio.unit.width" value="px"/>
@@ -302,12 +310,20 @@
 								<bottomPen lineWidth="1.0" lineStyle="Solid"/>
 							</box>
 						</columnHeader>
-						<detailCell height="25">
-							<element kind="textField" uuid="05bcd929-b265-44ad-bf2f-903667647fd5" x="0" y="0" width="54" height="19" fontSize="8.0" textAdjust="StretchHeight" hTextAlign="Right">
+						<detailCell height="16">
+							<element kind="line" uuid="10000003-aaaa-bbbb-cccc-000000000000" x="0" y="0" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToTop">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="line" uuid="20000003-aaaa-bbbb-cccc-000000000000" x="0" y="15" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToBottom">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="textField" uuid="05bcd929-b265-44ad-bf2f-903667647fd5" x="3" y="2" width="54" height="12" fontSize="8.0" textAdjust="StretchHeight" hTextAlign="Right">
 								<expression><![CDATA[$F{pricePerUnit}]]></expression>
 							</element>
 							<property name="com.jaspersoft.studio.unit.width" value="px"/>
-							<box padding="3"/>
+							<box padding="0"/>
 						</detailCell>
 						<property name="com.jaspersoft.studio.components.table.model.column.name" value="Column3"/>
 						<property name="com.jaspersoft.studio.unit.width" value="px"/>
@@ -322,12 +338,20 @@
 								<bottomPen lineWidth="1.0" lineStyle="Solid"/>
 							</box>
 						</columnHeader>
-						<detailCell height="25">
-							<element kind="textField" uuid="dd0369c0-3249-4a7a-93d6-36d9bfb32208" x="0" y="0" width="54" height="19" fontSize="8.0" textAdjust="StretchHeight" hTextAlign="Right">
+						<detailCell height="16">
+							<element kind="line" uuid="10000004-aaaa-bbbb-cccc-000000000000" x="0" y="0" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToTop">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="line" uuid="20000004-aaaa-bbbb-cccc-000000000000" x="0" y="15" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToBottom">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="textField" uuid="dd0369c0-3249-4a7a-93d6-36d9bfb32208" x="3" y="2" width="54" height="12" fontSize="8.0" markup="styled" textAdjust="StretchHeight" hTextAlign="Right">
 								<expression><![CDATA[$F{netValue}]]></expression>
 							</element>
 							<property name="com.jaspersoft.studio.unit.width" value="px"/>
-							<box padding="3">
+							<box padding="0">
 								<rightPen lineWidth="0.0"/>
 							</box>
 						</detailCell>
@@ -344,12 +368,20 @@
 								<bottomPen lineWidth="1.0" lineStyle="Solid"/>
 							</box>
 						</columnHeader>
-						<detailCell height="25">
-							<element kind="textField" uuid="23dc9741-c19c-4e48-9f9c-619974198b35" x="0" y="0" width="54" height="19" fontSize="8.0" textAdjust="StretchHeight" hTextAlign="Right">
+						<detailCell height="16">
+							<element kind="line" uuid="10000005-aaaa-bbbb-cccc-000000000000" x="0" y="0" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToTop">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="line" uuid="20000005-aaaa-bbbb-cccc-000000000000" x="0" y="15" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToBottom">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="textField" uuid="23dc9741-c19c-4e48-9f9c-619974198b35" x="3" y="2" width="54" height="12" fontSize="8.0" markup="styled" textAdjust="StretchHeight" hTextAlign="Right">
 								<expression><![CDATA[$F{vatPercent}]]></expression>
 							</element>
 							<property name="com.jaspersoft.studio.unit.width" value="px"/>
-							<box padding="3"/>
+							<box padding="0"/>
 						</detailCell>
 						<property name="com.jaspersoft.studio.components.table.model.column.name" value="Column5"/>
 						<property name="com.jaspersoft.studio.unit.width" value="px"/>
@@ -365,12 +397,20 @@
 								<bottomPen lineWidth="1.0" lineStyle="Solid"/>
 							</box>
 						</columnHeader>
-						<detailCell height="25">
-							<element kind="textField" uuid="892b5ed8-9d95-4bfc-9f79-9268e341b7a0" x="0" y="0" width="54" height="19" fontSize="8.0" textAdjust="StretchHeight" hTextAlign="Right">
+						<detailCell height="16">
+							<element kind="line" uuid="10000006-aaaa-bbbb-cccc-000000000000" x="0" y="0" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToTop">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="line" uuid="20000006-aaaa-bbbb-cccc-000000000000" x="0" y="15" width="60" height="1" forecolor="#D0D0D0" positionType="FixRelativeToBottom">
+								<printWhenExpression><![CDATA["S".equals($F{rowType})]]></printWhenExpression>
+								<pen lineWidth="0.5" lineColor="#D0D0D0"/>
+							</element>
+							<element kind="textField" uuid="892b5ed8-9d95-4bfc-9f79-9268e341b7a0" x="3" y="2" width="54" height="12" fontSize="8.0" markup="styled" textAdjust="StretchHeight" hTextAlign="Right">
 								<expression><![CDATA[$F{grossValue}]]></expression>
 							</element>
 							<property name="com.jaspersoft.studio.unit.width" value="px"/>
-							<box padding="3"/>
+							<box padding="0"/>
 						</detailCell>
 						<property name="com.jaspersoft.studio.components.table.model.column.name" value="Column6"/>
 						<property name="com.jaspersoft.studio.unit.width" value="px"/>

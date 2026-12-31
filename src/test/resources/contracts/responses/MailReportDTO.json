@@ -1,0 +1,49 @@
+{
+  "dto": "org.vfeeg.eegfaktura.billing.model.MailReportDTO",
+  "endpoints": [
+    "GET /api/billingRuns/tenant/{tenantId}/mailReports",
+    "GET /api/billingRuns/{id}/mailReport"
+  ],
+  "note": "fields = every JSON field billing writes (a change needs a conscious update of this file and a CHANGELOG entry); problems[] holds the documents that were not handed over or were handed over with address parts left out; the list endpoint answers an array of this object, the per-run endpoint one object (404 without a report); sentAt may be missing/null while a first send is in progress (platform#252 stage 1, platform#309)",
+  "refresh": "src/test/resources/contracts/README.md",
+  "fields": [
+    "billingRunId",
+    "clearingPeriodIdentifier",
+    "clearingPeriodType",
+    "documents",
+    "domainCheck",
+    "handedOver",
+    "mailStatus",
+    "notSent",
+    "problems[].detail",
+    "problems[].email",
+    "problems[].name",
+    "problems[].outcome",
+    "problems[].participantNumber",
+    "sentAt"
+  ],
+  "readBy": {
+    "eegfaktura-web": {
+      "repository": "eegfaktura-web",
+      "commit": "c301d73 (eegfaktura-web#346, platform#309; the type is from 1.38.0 / 57dcaeb)",
+      "date": "2026-12-12",
+      "file": "src/service/eeg.service.ts:319 fetchMailReports, :334 fetchMailReport; types MailReport and MailProblem in src/models/eeg.model.ts",
+      "fields": [
+        "billingRunId",
+        "clearingPeriodIdentifier",
+        "clearingPeriodType",
+        "documents",
+        "domainCheck",
+        "handedOver",
+        "mailStatus",
+        "notSent",
+        "problems[].detail",
+        "problems[].email",
+        "problems[].name",
+        "problems[].outcome",
+        "problems[].participantNumber",
+        "sentAt"
+      ]
+    }
+  }
+}

@@ -7,8 +7,9 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.vfeeg.eegfaktura.billing.model.BillingDocumentDTO;
 import org.vfeeg.eegfaktura.billing.model.BillingRunDTO;
+import org.vfeeg.eegfaktura.billing.model.MailReportDTO;
 import org.vfeeg.eegfaktura.billing.model.ParticipantAmount;
-import org.vfeeg.eegfaktura.billing.repos.InMemoryLockRepository;
+import org.vfeeg.eegfaktura.billing.model.SettlementState;
 import org.vfeeg.eegfaktura.billing.security.TenantContext;
 import org.vfeeg.eegfaktura.billing.service.*;
 
@@ -27,7 +28,7 @@ public class BillingRunResource {
     private final BillingDocumentArchiveService billingDocumentArchiveService;
     private final BillingDocumentMailService billingDocumentMailService;
     private final ParticipantAmountService participantAmountService;
-    private final InMemoryLockRepository inMemoryLockRepository;
+    private final BillingRunActionLock billingRunActionLock;
 
     public BillingRunResource(final BillingRunService billingRunService,
                               final BillingDocumentService billingDocumentService,
@@ -35,7 +36,7 @@ public class BillingRunResource {
                               final BillingDocumentArchiveService billingDocumentArchiveService,
                               final BillingDocumentMailService billingDocumentMailService,
                               final ParticipantAmountService participantAmountService,
-                              final InMemoryLockRepository inMemoryLockRepository
+                              final BillingRunActionLock billingRunActionLock
     ) {
         this.billingRunService = billingRunService;
         this.billingDocumentService = billingDocumentService;
@@ -43,13 +44,8 @@ public class BillingRunResource {
         this.billingDocumentArchiveService = billingDocumentArchiveService;
         this.billingDocumentMailService = billingDocumentMailService;
         this.participantAmountService = participantAmountService;
-        this.inMemoryLockRepository = inMemoryLockRepository;
+        this.billingRunActionLock = billingRunActionLock;
     }
-
-//    @GetMapping
-//    public ResponseEntity<List<BillingRunDTO>> getAllBillingRuns() {
-//        return ResponseEntity.ok(billingRunService.findAll());
-//    }
 
     @GetMapping("/{tenantId}/{clearingPeriodType}/{clearingPeriodIdentifier}")
     public ResponseEntity<List<BillingRunDTO>> getAllBillingRuns(
@@ -62,53 +58,56 @@ public class BillingRunResource {
         ));
     }
 
+    /** Final and running periods of the community for the change of the settlement interval (platform#230). */
+    @GetMapping("/tenant/{tenantId}/settlementState")
+    public ResponseEntity<SettlementState> getSettlementState(
+            @PathVariable(name = "tenantId") final String tenantId) {
+        TenantContext.validateTenant(tenantId);
+        return ResponseEntity.ok(billingRunService.findSettlementState(tenantId));
+    }
+
+    /** Send reports of the community's last mail runs (platform#252 stage 1), newest first. */
+    @GetMapping("/tenant/{tenantId}/mailReports")
+    public ResponseEntity<List<MailReportDTO>> getMailReports(
+            @PathVariable(name = "tenantId") final String tenantId) {
+        TenantContext.validateTenant(tenantId);
+        return ResponseEntity.ok(billingRunService.findMailReports(tenantId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<BillingRunDTO> getBillingRun(@PathVariable(name = "id") final UUID id) {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
-        return ResponseEntity.ok(billingRunDTO);
+        return ResponseEntity.ok(ownedRun(id));
+    }
+
+    /** Send report of one run (platform#309): the entry of {@code mailReports}; 404 when the run has none or does not exist. */
+    @GetMapping("/{id}/mailReport")
+    public ResponseEntity<MailReportDTO> getMailReport(@PathVariable(name = "id") final UUID id) {
+        ownedRun(id);
+        return ResponseEntity.ok(billingRunService.findMailReport(id));
     }
 
     @GetMapping("/{id}/participantAmounts")
     public ResponseEntity<List<ParticipantAmount>> getParticipantAmountsByBillingRunId(
             @PathVariable(name = "id") final UUID id) {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        ownedRun(id);
         return ResponseEntity.ok(participantAmountService.getParticipantAmountsByBillingRunId(id));
     }
 
     @GetMapping("/{id}/billingDocuments")
     public ResponseEntity<List<BillingDocumentDTO>> getBillingDocumentsByBillingRunId(
             @PathVariable(name = "id") final UUID id) {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        ownedRun(id);
         return ResponseEntity.ok(billingDocumentService.findByBillingRunId(id));
     }
 
     @GetMapping("/{id}/billingDocuments/xlsx")
     public ResponseEntity<ByteArrayResource> exportBillingDocumentsXlsx(
             @PathVariable(name = "id") final UUID id) throws IOException {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        BillingRunDTO billingRunDTO = ownedRun(id);
 
-        Object lock = inMemoryLockRepository.getLock(billingRunDTO.getTenantId());
-        synchronized (lock) {
-            try {
-                ByteArrayResource resource = new ByteArrayResource(
-                        billingDocumentXlsxService.createXlsx(billingRunDTO.getId()));
-
-                return ResponseEntity.ok()
-                        .contentType(MediaType.valueOf("application/octet-stream"))
-                        .contentLength(resource.contentLength())
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                ContentDisposition.attachment()
-                                        .filename("abrechnung_"+billingRunDTO.getClearingPeriodIdentifier()+"_export.xlsx")
-                                        .build().toString())
-                        .body(resource);
-            } finally {
-                inMemoryLockRepository.releaseLock(billingRunDTO.getTenantId());
-            }
-        }
+        return billingRunActionLock.export(id, () -> attachment("application/octet-stream",
+                "abrechnung_" + billingRunDTO.getClearingPeriodIdentifier() + "_export.xlsx",
+                billingDocumentXlsxService.createXlsx(billingRunDTO.getId())));
 
     }
 
@@ -116,84 +115,59 @@ public class BillingRunResource {
     public ResponseEntity<ByteArrayResource> exportBillingDocumentsArchive(
             @PathVariable(name = "id") final UUID id) throws IOException {
 
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+        BillingRunDTO billingRunDTO = ownedRun(id);
 
-        Object lock = inMemoryLockRepository.getLock(billingRunDTO.getTenantId());
-        synchronized (lock) {
-            try {
-                List<BillingDocumentDTO> billingDocumentDTOs = billingDocumentService.findByBillingRunId(id);
-
-                ByteArrayResource resource = new ByteArrayResource(
-                        billingDocumentArchiveService.createArchive(id));
-
-                return ResponseEntity.ok()
-                        .contentType(MediaType.valueOf("application/zip"))
-                        .contentLength(resource.contentLength())
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                ContentDisposition.attachment()
-                                        .filename("abrechnung_"+billingRunDTO.getClearingPeriodIdentifier()+"_export.zip")
-                                        .build().toString())
-                        .body(resource);
-            } finally {
-                inMemoryLockRepository.releaseLock(billingRunDTO.getTenantId());
-            }
-        }
+        return billingRunActionLock.export(id, () -> attachment("application/zip",
+                "abrechnung_" + billingRunDTO.getClearingPeriodIdentifier() + "_export.zip",
+                billingDocumentArchiveService.createArchive(id)));
     }
 
     @GetMapping("/{id}/billingDocuments/sendmail")
     public ResponseEntity<String> sendAllBillingDocuments(
-            @PathVariable(name = "id") final UUID id) {
-        BillingRunDTO billingRunDTO = billingRunService.get(id);
-        TenantContext.validateTenant(billingRunDTO.getTenantId());
+            @PathVariable(name = "id") final UUID id) throws IOException {
+        ownedRun(id);
 
-        Object lock = inMemoryLockRepository.getLock(billingRunDTO.getTenantId());
-        synchronized (lock) {
-            try {
+        // eigene Verbindung fuer die Sperre: der Mailversand schreibt seinen Status schrittweise (kein Gesamt-Rollback)
+        return billingRunActionLock.mailRun(id, () -> {
                 try {
                     String sendProtocol = billingDocumentMailService.sendAllBillingDocuments(id);
                     return new ResponseEntity<>(sendProtocol, HttpStatus.OK);
                 } catch (Exception e) {
                     return new ResponseEntity<>(e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
                 }
-            } finally {
-                inMemoryLockRepository.releaseLock(billingRunDTO.getTenantId());
-            }
-        }
+        });
 
     }
 
-//    @PostMapping
-//    @ApiResponse(responseCode = "201")
-//    public ResponseEntity<UUID> createBillingRun(
-//            @RequestBody @Valid final BillingRunDTO billingRunDTO) {
-//        final UUID createdId = billingRunService.create(billingRunDTO);
-//        return new ResponseEntity<>(createdId, HttpStatus.CREATED);
-//    }
-//
-//    @PutMapping("/{id}")
-//    public ResponseEntity<Void> updateBillingRun(@PathVariable(name = "id") final UUID id,
-//            @RequestBody @Valid final BillingRunDTO billingRunDTO) {
-//        billingRunService.update(id, billingRunDTO);
-//        return ResponseEntity.ok().build();
-//    }
-
     @DeleteMapping("/{id}")
     @ApiResponse(responseCode = "204")
-    public ResponseEntity<Void> deleteBillingRun(@PathVariable(name = "id") final UUID id) {
+    public ResponseEntity<Void> deleteBillingRun(@PathVariable(name = "id") final UUID id) throws IOException {
+        ownedRun(id);
+
+        billingRunActionLock.delete(id, () -> {
+                billingRunService.delete(id);
+                return null;
+        });
+        return ResponseEntity.noContent().build();
+
+    }
+
+    /** The run of the id, after the bearer's tenant was checked against the run's tenant. */
+    private BillingRunDTO ownedRun(final UUID id) {
         BillingRunDTO billingRunDTO = billingRunService.get(id);
         TenantContext.validateTenant(billingRunDTO.getTenantId());
+        return billingRunDTO;
+    }
 
-        Object lock = inMemoryLockRepository.getLock(billingRunDTO.getTenantId());
-        synchronized (lock) {
-            try {
-                billingRunService.delete(id);
-                return ResponseEntity.noContent().build();
-            } finally {
-                inMemoryLockRepository.releaseLock(billingRunDTO.getTenantId());
-            }
-        }
-
+    private static ResponseEntity<ByteArrayResource> attachment(final String contentType, final String filename,
+                                                                final byte[] content) {
+        ByteArrayResource resource = new ByteArrayResource(content);
+        return ResponseEntity.ok()
+                .contentType(MediaType.valueOf(contentType))
+                .contentLength(resource.contentLength())
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(filename).build().toString())
+                .body(resource);
     }
 
 }
