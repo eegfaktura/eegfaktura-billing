@@ -1,3 +1,6 @@
+# Token holen (Keycloak aus docker-compose.yaml, Benutzer admin der Gemeinschaft RC100892, 1 Stunde gueltig);
+# unten als "Bearer <Token>" einfuegen
+curl -s -d 'client_id=massdatatest' -d 'username=admin' -d 'password=S3cret' -d 'grant_type=password' http://localhost:8180/realms/EEGFaktura/protocol/openid-connect/token | sed 's/.*"access_token":"\([^"]*\)".*/\1/'
 
 # participantAmounts laden
 curl -v -H 'Tenant: <Tenant Id einfuegen>' -H 'Authorization: <Bearer Token einfuegen>' http://localhost:8080/api/billingRuns/<Billing-Run Id einfuegen>/participantAmounts

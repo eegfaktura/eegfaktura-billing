@@ -13,6 +13,7 @@ artifact's own POM in the local Maven repository on 2026-10-01.
 | Maven wrapper (`.mvn/wrapper`) | `./mvnw` | Maven 3.8.7, wrapper 3.1.1; Apache-2.0 | pinned in `maven-wrapper.properties` |
 | Docker Hub `maven:3-eclipse-temurin-21` | builder stage of the `Dockerfile`, local test runs | Apache-2.0 (Maven), GPLv2+CE (OpenJDK) | **floating tag** (`known-errors.md` #9) |
 | Docker Hub `eclipse-temurin:21-jre-jammy` | runtime image | GPLv2+CE | **floating tag** (`known-errors.md` #9) |
+| `quay.io/keycloak/keycloak:26.7` | token issuer of the local setup in `massdatatest/docker-compose.yaml` | Apache-2.0 | by minor tag; not used in the build or CI |
 | GitHub Actions: `actions/checkout`, `docker/metadata-action`, `docker/login-action`, `docker/build-push-action`, `actions/attest-build-provenance`, Snyk | CI (`.github/workflows/`) | — | by major tag in `rolling-release.yml`; by SHA in `snyk.yml` |
 | GitHub Actions in `test.yml` (pinned by commit SHA): `actions/checkout` v4.2.2 (2024-10-23), `actions/setup-java` v6.0.1 (2026-09-09), `actions/upload-artifact` v7.0.1 (2026-04-10) | build, test and coverage report in CI | MIT (actions repositories) | SHA verified with `git ls-remote` / GitHub API on 2026-10-01 |
 | Trivy (`aquasecurity/trivy` release binary) | CI `security-scan.yml`: secrets in changed files, vulnerable dependencies, misconfigurations | 0.75.0 (2026-10-01); Apache-2.0 | SHA-256 checked in the workflow |

@@ -28,6 +28,19 @@ services:
       PGADMIN_DEFAULT_EMAIL: "admin@foobar.com"
       PGADMIN_DEFAULT_PASSWORD: "S3cret"
 
+  # Issues the tokens (realm, user and client: keycloak/EEGFaktura-realm.json; how to get one: api_test_curl.sh).
+  # KC_HOSTNAME fixes the iss claim to the address billing reaches, also for a token requested through localhost:8180.
+  eegfaktura-keycloak:
+    image: quay.io/keycloak/keycloak:26.7
+    hostname: eegfaktura-keycloak
+    command: ["start-dev", "--import-realm"]
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "8180:8080"
+    environment:
+      KC_HOSTNAME: "http://eegfaktura-keycloak:8080"
+
   eegfaktura-billing:
     build: ..
     hostname: eegfaktura-billing
@@ -40,7 +53,7 @@ services:
       JDBC_DATABASE_URL: "jdbc:postgresql://eegfaktura-postgresql:5432/postgres"
       JDBC_DATABASE_USERNAME: "postgres"
       JDBC_DATABASE_PASSWORD: "S3cret"
-      JWT_ISSUER_URI: "https://keycloak.example.org/realms/EEGFaktura" # your realm: as in the iss claim, reachable from the container
+      JWT_ISSUER_URI: "http://eegfaktura-keycloak:8080/realms/EEGFaktura"
       MAIL_HOST: "postal.meinmx.at"
       MAIL_PORT: "25"
       MAIL_USER: "postal-meinmx-at"
@@ -51,6 +64,8 @@ services:
     depends_on:
       eegfaktura-postgresql:
         condition: service_healthy
+      eegfaktura-keycloak:
+        condition: service_started
 
 volumes:
     eegfaktura_postgres_data:
