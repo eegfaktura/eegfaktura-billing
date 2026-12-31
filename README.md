@@ -67,6 +67,8 @@ src/test/resources/application.properties.
 
 You can deploy the container with docker or docker-compose as you wish.
 
+A local setup with Keycloak, PostgreSQL and generated data is described in [massdatatest/README.md](massdatatest/README.md).
+
 ## Rest API
 You can inspect and play with this services' API with the help of swagger. The API docs (/v3/api-docs) and the Swagger UI
 are off by default and are switched on with `SPRINGDOC_ENABLED=true` (default on only in the 'dev' profile). They need a valid bearer

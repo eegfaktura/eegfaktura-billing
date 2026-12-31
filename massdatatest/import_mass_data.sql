@@ -68,7 +68,7 @@ create table if not exists base.billing_masterdata
 
 -- mit folgenden Befehlen können (generierte) Massdaten in die DB eingespielt werden (zB mittels PSQL):
 
-\COPY base.billing_masterdata (
+COPY base.billing_masterdata (
     tenant_id,eec_name,eec_id,eec_bank_iban,eec_bank_name,eec_bank_owner,eec_city,
     eec_zip_code,eec_street,eec_phone,eec_company_register_number,eec_tax_id,
     eec_vat_id,eec_subject_to_vat,tariff_type,tariff_name,tariff_text,
@@ -90,9 +90,9 @@ create table if not exists base.billing_masterdata
     DELIMITER ','
     CSV HEADER
     QUOTE '"'
-    NULL 'null'
+    NULL 'null';
 
-\COPY billingj.billing_config (
+COPY billingj.billing_config (
     id,tenant_id,is_create_credit_notes_for_all_producers,before_items_text_invoice,
     before_items_text_credit_note,before_items_text_info,after_items_text_invoice,
     after_items_text_credit_note,after_items_text_info,terms_text_invoice,
@@ -105,9 +105,9 @@ FROM '/billing_config.csv'
     DELIMITER ','
     CSV HEADER
     QUOTE '"'
-    NULL 'null'
+    NULL 'null';
 
-\COPY billingj.billing_run (
+COPY billingj.billing_run (
     id,clearing_period_type,clearing_period_identifier,tenant_id,run_status,
     run_status_date_time,mail_status,mail_status_date_time,sepa_status,sepa_status_date_time,
     number_of_invoices,number_of_credit_notes,date_created,last_updated
@@ -116,9 +116,9 @@ FROM '/billing_run.csv'
     DELIMITER ','
     CSV HEADER
     QUOTE '"'
-    NULL 'null'
+    NULL 'null';
 
-\COPY billingj.billing_document (
+COPY billingj.billing_document (
     id,document_number,document_date,status,clearing_period_type,before_items_text,
     after_items_text,terms_text,footer_text,tenant_id,participant_id,recipient_name,
     recipient_participant_number,recipient_address_line1,recipient_address_line2,recipient_address_line3,
@@ -134,9 +134,9 @@ FROM '/billing_document.csv'
     DELIMITER ','
     CSV HEADER
     QUOTE '"'
-    NULL 'null'
+    NULL 'null';
 
-\COPY billingj.billing_document_item (
+COPY billingj.billing_document_item (
     id,tenant_id,clearing_period_type,clearing_period_identifier,amount,metering_point_id,
     metering_point_type,text,document_text,unit,price_per_unit,ppu_unit,net_value,discount_percent,
     vat_percent,vat_value_in_euro,gross_value,date_created,last_updated
@@ -145,4 +145,4 @@ FROM '/billing_document_item.csv'
     DELIMITER ','
     CSV HEADER
     QUOTE '"'
-    NULL 'null'
+    NULL 'null';

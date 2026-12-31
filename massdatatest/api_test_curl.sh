@@ -3,16 +3,16 @@
 curl -s -d 'client_id=massdatatest' -d 'username=admin' -d 'password=S3cret' -d 'grant_type=password' http://localhost:8180/realms/EEGFaktura/protocol/openid-connect/token | sed 's/.*"access_token":"\([^"]*\)".*/\1/'
 
 # participantAmounts laden
-curl -v -H 'Tenant: <Tenant Id einfuegen>' -H 'Authorization: <Bearer Token einfuegen>' http://localhost:8080/api/billingRuns/<Billing-Run Id einfuegen>/participantAmounts
+curl -v -H 'Tenant: <Tenant Id einfuegen>' -H 'Authorization: <Bearer Token einfuegen>' http://localhost:8070/api/billingRuns/<Billing-Run Id einfuegen>/participantAmounts
 
 # XLSX Exportieren
-curl -L -O -v -H 'Tenant: <Tenant Id einfuegen>' -H 'Authorization: <Bearer Token einfuegen>' http://localhost:8080/api/billingRuns/<Billing-Run Id einfuegen>/billingDocuments/xlsx
+curl -L -O -v -H 'Tenant: <Tenant Id einfuegen>' -H 'Authorization: <Bearer Token einfuegen>' http://localhost:8070/api/billingRuns/<Billing-Run Id einfuegen>/billingDocuments/xlsx
 
 # Mails senden
-curl -v -H 'Tenant: <Tenant Id einfuegen>' -H 'Authorization: <Bearer Token einfuegen>' http://localhost:8080/api/billingRuns/<Billing-Run Id einfuegen>/billingDocuments/sendmail
+curl -v -H 'Tenant: <Tenant Id einfuegen>' -H 'Authorization: <Bearer Token einfuegen>' http://localhost:8070/api/billingRuns/<Billing-Run Id einfuegen>/billingDocuments/sendmail
 
 # ZIP Exportieren
-curl -L -O -v -H 'Tenant: RC100892' -H 'Authorization: <Bearer token hier einfuegen>' http://localhost:8080/api/billingRuns/<Billing-Run Id einfuegen>/billingDocuments/archive
+curl -L -O -v -H 'Tenant: RC100892' -H 'Authorization: <Bearer token hier einfuegen>' http://localhost:8070/api/billingRuns/<Billing-Run Id einfuegen>/billingDocuments/archive
 
 # Abrechnung durchfuehren
 curl -v -X 'POST' \
